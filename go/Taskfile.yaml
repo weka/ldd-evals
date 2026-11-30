@@ -39,9 +39,10 @@ tasks:
       - bash scripts/set-cmd-prefix.sh {{.EVALS_DIR}} {{.CMD_PREFIX}}
 
   manifest:
-    desc: Check violations.yaml against the fixture
+    desc: Check violations.yaml and the postcheck's assertion counts against the fixture
     cmds:
       - bash go/check-manifest.sh go/violations.yaml go/fixture/go-mini
+      - bash go/postcheck/gen-assertion-counts.sh --check
 
   graders:
     desc: Regenerate the review-full recall, cluster and precision graders from the manifest

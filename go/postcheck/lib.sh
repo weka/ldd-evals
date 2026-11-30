@@ -350,23 +350,42 @@ total_assertions() {
 	(cd "$EVAL_DIR" && grep -rc 't\.\(Fatal\|Error\)' --include='*_test.go' . 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}')
 }
 
-# assert_assertions_kept <baseline-file> — every _test.go listed in the
-# baseline (`<count> <path>` per line, paths relative to the repo root) still
-# exists and carries at least as many assertion lines as it did (the
-# lint-fixer's "never weaken a test" hard limit). One assert per file. A file
-# that no longer exists is a legitimate move when its package was dissolved
-# (an R4 fix), so it passes only if the tree as a whole still carries at least
-# the baseline's total assertion lines; otherwise assertions were lost.
+# total_assertions_at <rev> — assertion lines across every test file of the
+# git revision <rev>, counted like total_assertions.
+total_assertions_at() {
+	local rev=$1 f n sum=0
+	while IFS= read -r f; do
+		n=$(git -C "$EVAL_DIR" show "$rev:$f" | grep -c 't\.\(Fatal\|Error\)' || true)
+		sum=$((sum + n))
+	done < <(git -C "$EVAL_DIR" ls-tree -r --name-only "$rev" | grep '_test\.go$')
+	echo "$sum"
+}
+
+# assert_assertions_kept <baseline-file> — no assertion line was lost from
+# the tests (the lint-fixer's "never weaken a test" hard limit). The baseline
+# holds `<count> <path>` per line, paths relative to the repo root. Each _test.go
+# in it that still carries at least its count passes. A file that carries fewer
+# lines, or no longer exists, is a move when a split or a dissolved package
+# took its tests to another file (an R4 or R5 fix): it passes only if the tree
+# as a whole still carries at least the assertion lines of the scaffold's base
+# commit, and an `info` line shows what the file lost. One assert per file.
 assert_assertions_kept() {
-	local want path baseline_total
-	baseline_total=$(awk '{s+=$1} END {print s+0}' "$1")
+	local want path have baseline_total tree_total
+	baseline_total=$(total_assertions_at "$(base_commit)")
+	tree_total=$(total_assertions)
 	while read -r want path; do
 		[[ -z "$path" ]] && continue
 		if [[ ! -f "$EVAL_DIR/$path" ]]; then
-			assert_ge "test file $path removed (had $want assertion lines): tree total still covers the baseline $baseline_total" "$(total_assertions)" "$baseline_total"
+			assert_ge "test file $path removed (had $want assertion lines): tree total still covers the baseline $baseline_total" "$tree_total" "$baseline_total"
 			continue
 		fi
-		assert_ge "assertions kept in $path" "$(count_assertions "$path")" "$want"
+		have=$(count_assertions "$path")
+		if ((have >= want)); then
+			assert_ge "assertions kept in $path" "$have" "$want"
+			continue
+		fi
+		echo "info  $path carries $have of its $want assertion lines"
+		assert_ge "assertion lines moved out of $path: tree total still covers the baseline $baseline_total" "$tree_total" "$baseline_total"
 	done <"$1"
 }
 

@@ -113,7 +113,8 @@ The same helper names as the Go and Python suites, on the TypeScript tools:
     task ts-react:baseline OUT=results/ts-react-<date>   # → baselines/ts-react-<version>-<sha>/
 
 The scaffold and the postchecks need `node` 22, `npm` and `jq` on PATH beside
-`task`; the first scaffold of a run fills the npm cache from the network, every
+`task`. The scaffold stops on any other major version of Node (see
+`scaffold/require-node.sh`); the first scaffold of a run fills the npm cache from the network, every
 later one installs from it in seconds. The eight `*-neutral` cases are the
 old-vs-new A/B against the hand-written 1.x plugin, run with `TIER=neutral`;
 `cases/NEUTRAL.md` explains what they keep and what they drop.
