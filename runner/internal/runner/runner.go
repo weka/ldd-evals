@@ -54,12 +54,15 @@ type Options struct {
 
 // Runner is a validated, ready-to-run selection of cases.
 type Runner struct {
-	opts      Options
-	cases     []evalcase.Case
-	judge     grade.Judge
-	budget    report.Budget
-	threshold report.Threshold
-	progress  io.Writer
+	opts Options
+	// agentPlugin is the copy of PluginDir the agent runs with, without the
+	// suite; Run makes it and removes it when the run ends.
+	agentPlugin string
+	cases       []evalcase.Case
+	judge       grade.Judge
+	budget      report.Budget
+	threshold   report.Threshold
+	progress    io.Writer
 }
 
 // New resolves defaults, discovers and filters cases, and validates every
@@ -210,6 +213,12 @@ func (r *Runner) Run(ctx context.Context) (report.Aggregate, error) {
 	if err := os.MkdirAll(r.opts.OutDir, dirPerm); err != nil {
 		return report.Aggregate{}, fmt.Errorf("runner: out dir: %w", err)
 	}
+	plugin, err := agentPluginDir(r.opts.PluginDir, r.opts.EvalsDir)
+	if err != nil {
+		return report.Aggregate{}, err
+	}
+	r.agentPlugin = plugin
+	defer func() { _ = os.RemoveAll(filepath.Dir(plugin)) }() // best-effort cleanup of the copy
 	started := time.Now()
 	led := &ledger{budget: r.budget}
 	summaries := make([]report.CaseSummary, 0, len(r.cases))
@@ -350,7 +359,7 @@ func (r *Runner) execute(ctx context.Context, env runEnv, res report.RunResult) 
 		return res
 	}
 	tr, err := runAgent(ctx, agentSpec{
-		Prompt: env.caseDef.Prompt, PluginDir: r.opts.PluginDir, Model: res.Model,
+		Prompt: env.caseDef.Prompt, PluginDir: r.agentPlugin, Model: res.Model,
 		MaxTurns: env.caseDef.MaxTurns, Timeout: env.caseDef.Timeout,
 		AppendSystemPrompt: env.caseDef.AppendSystemPrompt, AllowedTools: env.caseDef.AllowedTools,
 		WorkDir: env.work, OutDir: env.outDir, Env: env.caseDef.Env,

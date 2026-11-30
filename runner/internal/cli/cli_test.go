@@ -196,9 +196,19 @@ func assertAgentArgs(t *testing.T, argsOut, suite string) {
 		t.Fatalf("read fake argv: %v", err)
 	}
 	got := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	// The agent gets a copy of the plugin without the suite, under a temp dir
+	// that changes per run; the copy keeps the plugin's directory name.
+	plugin := filepath.Dir(suite)
+	if len(got) > 3 && got[2] == "--plugin-dir" {
+		copyDir := got[3]
+		if copyDir == plugin || filepath.Base(copyDir) != filepath.Base(plugin) || !strings.HasPrefix(filepath.Base(filepath.Dir(copyDir)), "ldd-eval-plugin-") {
+			t.Errorf("--plugin-dir = %q, want a ldd-eval-plugin-* copy named %q", copyDir, filepath.Base(plugin))
+		}
+		got[3] = plugin
+	}
 	want := []string{
 		"-p", "/go-ldd-review",
-		"--plugin-dir", filepath.Dir(suite),
+		"--plugin-dir", plugin,
 		"--output-format", "stream-json",
 		"--verbose",
 		"--model", "claude-sonnet-5",

@@ -328,3 +328,49 @@ func TestRunner_AgentDoesNotInheritAutoBackground(t *testing.T) {
 		t.Errorf("agent env (from stderr in Error) = %q, want the auto-background flag stripped, IS_SANDBOX set and the claude.ai connectors off", res.Error)
 	}
 }
+
+func TestRunner_AgentPluginLeavesOutTheSuite(t *testing.T) {
+	// The fake claude names, on stderr, what the agent can see under its plugin dir.
+	fakeClaude(t, "#!/bin/bash\nwhile [[ $# -gt 0 ]]; do [[ $1 == --plugin-dir ]] && dir=$2; shift; done\n"+
+		"echo \"manifest=$(cat \"$dir/plugin.json\") suite=$(ls \"$dir\" | grep -c '^evals$')\" >&2\n")
+	pluginDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(pluginDir, "plugin.json"), []byte("probe-plugin"), 0o644); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	evalsDir := filepath.Join(pluginDir, "evals")
+	src := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader})
+	if err := os.CopyFS(evalsDir, os.DirFS(src)); err != nil {
+		t.Fatalf("copy suite under the plugin: %v", err)
+	}
+	r, err := runner.New(runner.Options{EvalsDir: evalsDir, PluginDir: pluginDir, Threshold: 1})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	agg, err := r.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	res := agg.Cases[0].Results[0]
+	if !strings.Contains(res.Error, "manifest=probe-plugin suite=0") {
+		t.Errorf("agent's plugin dir (from stderr in Error) = %q, want the plugin's files without its evals dir", res.Error)
+	}
+	if _, err := os.Stat(filepath.Join(evalsDir, "probe", "graders", "g.md")); err != nil {
+		t.Errorf("the suite itself must stay in place: %v", err)
+	}
+}
+
+func TestRunner_ScaffoldBinIsFirstOnTheAgentPath(t *testing.T) {
+	fakeClaude(t, "#!/bin/bash\necho \"tool=$(probe-tool)\" >&2\n")
+	// A host copy of the tool sits on PATH; the scaffold's pinned copy must win.
+	host := t.TempDir()
+	if err := os.WriteFile(filepath.Join(host, "probe-tool"), []byte("#!/bin/bash\necho host\n"), 0o755); err != nil {
+		t.Fatalf("write host tool: %v", err)
+	}
+	t.Setenv("PATH", os.Getenv("PATH")+string(os.PathListSeparator)+host)
+	scaffold := "mkdir -p \"$1/.bin\"\nprintf '#!/bin/bash\\necho pinned\\n' > \"$1/.bin/probe-tool\"\nchmod +x \"$1/.bin/probe-tool\"\n"
+	evalsDir := evalsWithCase(t, scaffold, map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
+	if !strings.Contains(res.Error, "tool=pinned") {
+		t.Errorf("tool the agent ran (from stderr in Error) = %q, want the scaffold's .bin copy", res.Error)
+	}
+}

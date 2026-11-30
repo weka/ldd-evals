@@ -37,6 +37,17 @@ keeps a plugin clone at about 2 MB.
   all so the hand-written 1.x plugin can answer them (the old-vs-new comparison
   in `ts-react/cases/NEUTRAL.md`). The copied
   suite stays concrete, which is what the gate and the runner read.
+- **The agent's plugin.** The agent under test never sees the suite. `ldd-eval
+  run` copies the plugin directory into a temp directory without the evals
+  directory and passes that copy to `claude --plugin-dir`, so no case can read
+  its own graders and pass them without doing what it asks.
+- **The agent's tools.** A scaffold puts pinned tools in `<scaffold>/.bin`, and
+  the runner puts that directory first on the agent's `PATH`, so the agent runs
+  the versions the postchecks run, whatever the host has installed. Go's
+  `scaffold/mutation-tool.sh` adds the pinned gremlins there; the default
+  scaffold does not, which is how a case measures the path where R7's mutation
+  tool is not installed (`mutation-leaf-no-tool`) beside the path where it is
+  (`mutation-leaf-kill`).
 - **The hand-off.** The plugin repository's `scripts/evals.sh` clones this
   repository into an ignored `.evals/` directory and calls `task go:run` with
   `PLUGIN` set to its own plugin directory.
