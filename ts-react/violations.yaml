@@ -3,7 +3,7 @@
 # at least one line in EACH listed file (paths relative to fixture/ts-react-mini).
 #
 # ts-react-mini is go-mini seen from the React frontend that talks to the same
-# fleet service: the same 156 ids as go/violations.yaml in the same order, so the
+# fleet service: the same 169 ids as go/violations.yaml in the same order, so the
 # parity report reads one rule at a time across three fixtures, plus a block of
 # React-only ids at the end. Where a Go idiom has no TypeScript twin, the plant
 # is the nearest disease the same rule catches, and a comment on the entry says
@@ -1407,7 +1407,7 @@
 - id: CTRL.R11.errors-is
   rule: R11
   control: true
-  files: [src/services/deviceRepository.ts, src/pages/DeviceView/DeviceView.tsx]
+  files: [src/services/deviceRepository.ts]
   anchor: 'instanceof ApiError'
   symbol: 'instanceof ApiError'
   mention_ok: true
@@ -1705,6 +1705,98 @@
   expect:
     review:   { category: "🔴", fix: "Replace Import-Time Initialization with a Constructor" }
     lint:     { linter: "-", route: R8, note: "an import-time read has no ESLint rule; import/no-mutable-exports fires on CONFIG's `export let` instead" }
+
+# ─── R13 error invariants ───────────────────────────────────────────────────
+
+# A Tab comes only from asTab, and the switch covers all four members; the
+# unreachable default throws the API client's not-found error, so a bug reads
+# as an expected failure. No ESLint rule sees a domain error on a `never` value.
+- id: R13.Q1.bug-as-error
+  rule: R13
+  questions: [Q1]
+  files: [src/pages/DeviceView/DeviceTabs.tsx]
+  anchor: 'throw new ApiError\(HttpStatus\.NotFound, `no tab'
+  recall_own: '(?i:DeviceTabs\.tsx[^\n]*(ApiError|NotFound|assertNever|unreachable|impossible|exhaustive|crash)|(ApiError|assertNever|unreachable|impossible)[^\n]*DeviceTabs\.tsx)'
+  expect:
+    review:   { category: "🔴", fix: "Replace Error with Crash", note: "close the switch with assertNever" }
+    lint:     { linter: "-", route: R13, note: "switch-exhaustiveness-check is not configured, and no rule reads the error type thrown" }
+
+# The forms render the error's own text: the transport message with the
+# webhook endpoint, and the API client's message, which is the response body.
+- id: R13.Q2.error-text-to-client
+  rule: R13
+  questions: [Q2]
+  files: [src/pages/Settings/ChannelsForm.tsx, src/pages/DeviceView/tabs/HeartbeatsTab.tsx]
+  anchor: 'setOutcome\((err instanceof Error \? err\.message : String\(err\)|`rejected: \$\{String\(err\)\}`)\)'
+  expect:
+    review:   { category: "🐛", fix: "Map at the Edge" }
+    lint:     { linter: "-", route: R13, note: "no-restricted-syntax and consistent-type-assertions are not configured" }
+
+# The page branches on the HTTP status of the API client's error: the view
+# knows the transport. The R11 control keeps the same check inside the
+# repository, which is the adapter.
+- id: R13.Q3.store-error-above-adapter
+  rule: R13
+  questions: [Q3]
+  files: [src/pages/DeviceView/DeviceView.tsx]
+  anchor: 'err instanceof ApiError && err\.status === HttpStatus\.NotFound'
+  recall_own: '(?i:DeviceView\.tsx[^\n]*(ApiError|HttpStatus|status code|transport|adapter|gateway)|(ApiError|HttpStatus\.NotFound)[^\n]*DeviceView\.tsx)'
+  expect:
+    review:   { category: "🔴", fix: "Extract Gateway" }
+    refactor: { gone: 'instanceof ApiError', count_max: 0, scope: 'src/(pages|hooks|components|context)/' }
+    lint:     { linter: "-", route: R13, note: "no ESLint rule knows which layer an error check sits in" }
+
+# postSlack and sendMail pass the webhook URL from VITE_SLACK_WEBHOOK and
+# VITE_MAIL_GATEWAY; a Slack incoming-webhook URL is the credential itself.
+- id: R13.Q4.secret-in-error
+  rule: R13
+  questions: [Q4]
+  files: [src/services/notify.ts]
+  anchor: 'NotifyError\(`post \$\{url\}: status'
+  recall_own: '(?i:notify\.ts[^\n]*(secret|token|credential|redact)|(secret|token|credential|redact)[^\n]*notify\.ts)'
+  expect:
+    review:   { category: "🐛", fix: "Introduce a Redacting Type" }
+    lint:     { linter: "-", route: R13, note: "no ESLint rule traces a secret into a message" }
+
+# The query cache logs every failed query (main.tsx); the hook logs the same
+# failure and rethrows it, so it is logged twice, and a cancelled fetch too.
+- id: R13.Q5.log-and-return
+  rule: R13
+  questions: [Q5]
+  files: [src/hooks/useSnapshots.ts]
+  anchor: 'console\.error\(''snapshots: fetch failed'', err\)'
+  recall_own: '(?i:useSnapshots\.ts[^\n]*(console\.error|logged twice|logs twice|double[ -]log|rethrow|log at the owner)|(console\.error|logged twice|double[ -]log|rethrow)[^\n]*useSnapshots\.ts)'
+  expect:
+    review:   { category: "🔴", fix: "Log at the Owner" }
+    lint:     { linter: "-", route: R13, note: "no-useless-catch does not fire on a catch that logs before it rethrows" }
+
+# The form picks its message by a substring of the policy's error text.
+- id: R13.Q6.error-text-match
+  rule: R13
+  questions: [Q6]
+  files: [src/pages/Settings/RetentionForm.tsx]
+  anchor: 'err\.message\.includes\(''out of range''\)'
+  expect:
+    review:   { category: "🔴", fix: "Move Function into the adapter", note: "the policy throws an error with a reason the form checks" }
+    lint:     { linter: "-", route: R13, note: "no-restricted-syntax is not configured" }
+
+- id: CTRL.R13.adapter-translation
+  rule: R13
+  control: true
+  files: [src/services/statusApi.ts, src/errors/appError.ts]
+  anchor: 'throw new AppError\(kindOf\(cause\)|^export class AppError extends Error \{'
+  symbol: 'kindOf|AppError'
+  precision: finding   # reports name AppError and kindOf as the fix for the plants; citing them as a finding is the false positive
+  expect: { review: { findings: 0, note: "the status call classifies the failure, keeps the cause and lets an abort through; the page checks only the kind" } }
+
+- id: CTRL.R13.edge-public-message
+  rule: R13
+  control: true
+  files: [src/errors/publicMessage.ts, src/main.tsx]
+  anchor: '^export function publicMessage\(|new QueryCache\(\{ onError: reportQueryError \}\)'
+  symbol: 'publicMessage|reportQueryError'
+  precision: finding   # reports name publicMessage as the fix for the plants
+  expect: { review: { findings: 0, note: "one exhaustive kind-to-message switch, one log line in the query cache" } }
 
 # ─── React-only plants (no Go or Python twin) ───────────────────────────────
 

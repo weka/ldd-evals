@@ -1660,3 +1660,101 @@
   expect:
     review:   { category: "🔴", fix: "Replace `init()` with a constructor" }
     lint:     { linter: "-", route: R8, note: "an import-time read has no ruff rule; PLW0603 fires on load()'s rebinding instead" }
+
+# ─── R13 error invariants ───────────────────────────────────────────────────
+
+# Window.__post_init__ refuses start == end, so a Window in circulation never
+# spans zero minutes; duration() still raises the house's expected-failure
+# type for it.
+- id: R13.Q1.bug-as-error
+  rule: R13
+  questions: [Q1]
+  files: [internal/snapshot/schedule.py]
+  anchor: 'if span == 0:'
+  # schedule.py is cited for its controls; the plant is named by its line or method.
+  recall_own: 'schedule\.py:5[0-6]\b|span == 0|duration\(\)'
+  expect:
+    review:   { category: "🔴", fix: "Replace Error with Crash" }
+    lint:     { linter: "-", route: R13, note: "no ruff rule tells an impossible state from an expected failure" }
+
+# DeviceService.get wraps the store's OSError text into RepositoryError; the
+# lookup handler writes that text into the 503 body.
+- id: R13.Q2.error-text-to-client
+  rule: R13
+  questions: [Q2]
+  files: [internal/handlers/lookup.py]
+  anchor: '"error": str\(err\)'
+  expect:
+    review:   { category: "🐛", fix: "Map at the Edge" }
+    lint:     { linter: "-", route: R13, note: "no ruff rule follows an error's text into a response" }
+
+# FileRepo wraps every store failure as OSError from the original; the sync
+# service reads the cause to tell a missing store path from a failure that a
+# retry can clear.
+- id: R13.Q3.store-error-above-adapter
+  rule: R13
+  questions: [Q3]
+  files: [internal/services/sync_service.py]
+  anchor: 'isinstance\(e\.__cause__, FileNotFoundError\)'
+  recall_own: 'sync_service\.py:9[4-8]\b|__cause__'
+  expect:
+    review:   { category: "🔴", fix: "Move Function into the adapter" }
+    refactor: { gone: '__cause__, FileNotFoundError', count_max: 0, scope: 'internal/services/' }
+    lint:     { linter: "-", route: R13, note: "no ruff rule knows which layer a catch sits in" }
+
+# The endpoint is expanded from the environment (the --config help says the
+# hook's token lives there); the transport error formats the expanded URL and
+# check_webhook logs that error at ERROR.
+- id: R13.Q4.secret-in-error
+  rule: R13
+  questions: [Q4]
+  files: [internal/transport/webhook.py, svc/check_webhook.py]
+  anchor: 'post \{endpoint\}|_LOG\.error\("webhook check: %s", err\)'
+  # webhook.py is cited for the private-leaf plant; the plant is named by the
+  # raise or log lines, or by the token in the endpoint.
+  recall_own: 'webhook\.py:3[1-4]\b|check_webhook\.py:2[78]\b|\{endpoint\}|(token|secret|credential)[^|\n]{0,60}(endpoint|URL|url)|(endpoint|URL|url)[^|\n]{0,60}(token|secret|credential)'
+  expect:
+    review:   { category: "🐛", fix: "Introduce a Redacting Type" }
+    lint:     { linter: "-", route: R13, note: "no ruff rule traces a secret into an error's text" }
+
+# The scheduler's _record logs every failed job; the registry logs the same
+# failure first and re-raises it.
+- id: R13.Q5.log-and-return
+  rule: R13
+  questions: [Q5]
+  files: [internal/jobs/registry.py]
+  anchor: '_LOG\.error\("jobs: sync'
+  recall_own: 'registry\.py:(49|5[01])\b|_LOG\.error\("jobs: sync'
+  expect:
+    review:   { category: "🔴", fix: "Log at the Owner" }
+    lint:     { linter: "-", route: R13, note: "TRY400 and TRY401 are not in the fixture's ruff select; a log beside a re-raise has no selected rule" }
+
+# The text is RepositoryError's, built from NotFoundError's message.
+- id: R13.Q6.error-text-match
+  rule: R13
+  questions: [Q6]
+  files: [internal/handlers/lookup.py]
+  anchor: 'if _NOT_FOUND in str\(err\):'
+  expect:
+    review:   { category: "🔴", fix: "Move Function into the adapter" }
+    lint:     { linter: "-", route: R13, note: "ruff has no rule for a test on an error's text; ldd-lint error-text finds it" }
+
+- id: CTRL.R13.adapter-translation
+  rule: R13
+  control: true
+  # scheduler.py stays out of files: jobs/scheduler.py shares the basename and
+  # is cited under R13 as the owner of the job failures.
+  files: [internal/snapshot/repository.py]
+  anchor: 'SnapshotNotFoundError'
+  symbol: 'SnapshotNotFoundError'
+  precision: finding   # reports name it as the shape the store adapter should follow
+  expect: { review: { findings: 0, note: "the adapter raises a domain subclass from the OSError; Scheduler.age catches only that class" } }
+
+- id: CTRL.R13.edge-public-message
+  rule: R13
+  control: true
+  files: [internal/handlers/tenant_devices.py]
+  anchor: 'except RepositoryError:'
+  symbol: 'tenant_devices'
+  precision: finding   # reports name it as the edge the lookup handler should copy
+  expect: { review: { findings: 0, note: "one domain class to a fixed message and 503, logged once with the trace id" } }

@@ -94,6 +94,8 @@ class SyncService:
                 self.repo.save(d)
             except OSError as e:
                 err = e
+                if isinstance(e.__cause__, FileNotFoundError):
+                    break
             else:
                 return
             time.sleep((attempt + 1) * 0.1)

@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"time"
@@ -118,6 +120,9 @@ func (s *SyncService) saveWithRetry(d models.Device) error {
 		err = s.repo.Save(context.TODO(), d)
 		if err == nil {
 			return nil
+		}
+		if errors.Is(err, fs.ErrPermission) {
+			break
 		}
 		time.Sleep(time.Duration(attempt+1) * 100 * time.Millisecond)
 	}

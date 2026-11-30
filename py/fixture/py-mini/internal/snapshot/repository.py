@@ -8,6 +8,10 @@ from urllib.parse import quote
 from internal.models.snapshot import Snapshot
 
 
+class SnapshotNotFoundError(LookupError):
+    """No snapshot is stored under the id."""
+
+
 class Repository:
     """Stores one JSON file per snapshot under a directory."""
 
@@ -43,6 +47,13 @@ class Repository:
         except OSError as err:
             raise OSError(f"snapshot repository: delete {snapshot_id}: {err}") from err
 
+    def get(self, snapshot_id: str) -> Snapshot:
+        """Return the snapshot stored under snapshot_id.
+
+        Raises SnapshotNotFoundError when no snapshot has that id.
+        """
+        return self._read(os.path.basename(self._path(snapshot_id)))
+
     def list_for(self, device_id: str) -> list[Snapshot]:
         """Return the snapshots of device_id, oldest first."""
         try:
@@ -63,6 +74,8 @@ class Repository:
         try:
             with open(os.path.join(self.dir, name), encoding="utf-8") as f:
                 data = json.load(f)
+        except FileNotFoundError as err:
+            raise SnapshotNotFoundError(f"snapshot repository: no {name}") from err
         except OSError as err:
             raise OSError(f"snapshot repository: read {name}: {err}") from err
         except ValueError as err:
