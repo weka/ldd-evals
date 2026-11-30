@@ -17,8 +17,10 @@ var ErrBadGlob = errors.New("grade: file_exists path must be a non-empty relativ
 
 // countMatchingLines implements `target: files`: the number of lines matching
 // re across every regular file under root, skipping .git, node_modules and
-// .bin. An installed dependency tree and a pinned tool binary are never the
-// agent's work.
+// .bin at any depth, and coverage and htmlcov at the root. An installed
+// dependency tree, a pinned tool binary and the coverage report a test run
+// writes are never the agent's work; an HTML coverage report also copies every
+// source line, so each match in the source would count twice.
 func countMatchingLines(root string, re *regexp.Regexp) (int, error) {
 	total := 0
 	walk := func(path string, d fs.DirEntry, err error) error {
@@ -26,7 +28,7 @@ func countMatchingLines(root string, re *regexp.Regexp) (int, error) {
 			return fmt.Errorf("walk %s: %w", path, err)
 		}
 		if d.IsDir() {
-			return skipGit(d)
+			return skipDir(root, path, d)
 		}
 		if !d.Type().IsRegular() {
 			return nil
@@ -41,10 +43,15 @@ func countMatchingLines(root string, re *regexp.Regexp) (int, error) {
 	return total, nil
 }
 
-func skipGit(d fs.DirEntry) error {
+func skipDir(root, path string, d fs.DirEntry) error {
 	switch d.Name() {
 	case ".git", "node_modules", ".bin":
 		return filepath.SkipDir
+	case "coverage", "htmlcov":
+		if filepath.Dir(path) == filepath.Clean(root) {
+			return filepath.SkipDir
+		}
+		return nil
 	default:
 		return nil
 	}

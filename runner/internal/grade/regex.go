@@ -17,7 +17,8 @@ const (
 	// TargetTrace searches the raw stream-json text.
 	TargetTrace Target = "trace"
 	// TargetFiles searches every file under the scaffold dir (excluding .git,
-	// node_modules and .bin), counting matching lines.
+	// node_modules and .bin, and the coverage reports at its root), counting
+	// matching lines.
 	TargetFiles Target = "files"
 )
 

@@ -175,6 +175,9 @@ func TestRegex_Grade_Files(t *testing.T) {
 		"node_modules/dep/index.js":     "// TODO inside an installed dependency must be skipped\n",
 		"sub/node_modules/dep/index.js": "// TODO at any depth\n",
 		".bin/golangci-lint-v2.11.4":    "// TODO inside a pinned tool binary must be skipped\n",
+		"coverage/prettify.js":          "// TODO inside a Vitest coverage report must be skipped\n",
+		"htmlcov/index.html":            "TODO inside a coverage.py report must be skipped\n",
+		"src/coverage/rate.go":          "package coverage\n// TODO in a source package named coverage\n",
 		"README.md":                     "no markers\n",
 	})
 	cases := []struct {
@@ -183,8 +186,8 @@ func TestRegex_Grade_Files(t *testing.T) {
 		passed bool
 		detail string
 	}{
-		{name: "count lines across tree", spec: grade.RegexSpec{Name: "g", Pattern: `TODO`, Match: "count:3", Target: "files"}, passed: true, detail: "3 match(es)"},
-		{name: "one line with two hits counts once", spec: grade.RegexSpec{Name: "g", Pattern: `O`, Match: "count:3", Target: "files"}, passed: true},
+		{name: "count lines across tree", spec: grade.RegexSpec{Name: "g", Pattern: `TODO`, Match: "count:4", Target: "files"}, passed: true, detail: "4 match(es)"},
+		{name: "one line with two hits counts once", spec: grade.RegexSpec{Name: "g", Pattern: `O`, Match: "count:4", Target: "files"}, passed: true},
 		{name: "not_contains", spec: grade.RegexSpec{Name: "g", Pattern: `panic\(`, Match: "not_contains", Target: "files"}, passed: true},
 		{name: "contains anchored", spec: grade.RegexSpec{Name: "g", Pattern: `^package sub$`, Target: "files"}, passed: true},
 		{name: "contains miss", spec: grade.RegexSpec{Name: "g", Pattern: `package zzz`, Target: "files"}, passed: false},
