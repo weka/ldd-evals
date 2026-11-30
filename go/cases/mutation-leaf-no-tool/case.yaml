@@ -1,0 +1,16 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ../scaffold/default.sh
+postcheck: ./postcheck.sh
+tier: medium
+notes: |
+  R7 Q7 through the writing path when the mutation tool is not installed: the
+  twin of mutation-leaf-kill, on the default scaffold, which puts no gremlins
+  on the agent's PATH. R7 says the check then does not install the tool and
+  does not propose it: it does the hand check (a row at each boundary and one
+  past it, a row on each side of each condition) and writes a
+  mutation-not-run row to the deferral ledger. The graders fail any install
+  and require the ledger row. The postcheck holds mutation-leaf-kill's bar,
+  except that Truncate's two equivalent mutants may live without a note: only
+  the tool shows a mutant is equivalent. It runs its own pinned gremlins, which
+  the agent never sees.

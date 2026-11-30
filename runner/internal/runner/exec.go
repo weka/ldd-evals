@@ -136,7 +136,7 @@ func runAgent(ctx context.Context, spec agentSpec) (trace.Trace, error) {
 	}
 	cmd := exec.CommandContext(ctx, "claude", spec.args()...)
 	cmd.Dir = spec.WorkDir
-	cmd.Env = agentEnv(os.Environ(), spec.Env)
+	cmd.Env = withScaffoldBin(agentEnv(os.Environ(), spec.Env), spec.WorkDir)
 	cmd.Stdout, cmd.Stderr = traceFile, stderrFile
 	cmd.WaitDelay = killGrace
 	// On timeout claude gets SIGINT: it then writes a result event with the

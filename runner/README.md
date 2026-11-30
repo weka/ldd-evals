@@ -22,7 +22,7 @@ Every run spends real money. Smoke first:
 | `--runs` | case `runs` (3) | runs per case |
 | `--model` | case `model`, else `claude-sonnet-5` | agent model; always pinned on the command line |
 | `--judge-model` | `claude-haiku-4-5` | model for `llm` graders |
-| `--plugin-dir` | required for `run` | plugin root passed to `claude --plugin-dir`; a run always names the plugin it measures |
+| `--plugin-dir` | required for `run` | the plugin a run measures; the agent gets a temp copy of it without the evals directory, so it cannot read the graders. The scaffold's `.bin` directory goes first on the agent's `PATH` |
 | `--keep-temp` | off | keep scaffold dirs; path recorded as `scaffold_dir` in result.json |
 | `--resume` | off | with `--out`, reuse every run that already has a `result.json` and execute only the rest; a killed tier continues where it stopped, and reused cost still counts against `--max-cost-usd` |
 | `--out` | `<evals-dir>/results/<timestamp>` | output directory |

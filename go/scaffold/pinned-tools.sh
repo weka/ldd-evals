@@ -32,3 +32,29 @@ seed_pinned_tools() {
 		cp --reflink=auto "$tools/$tool" "$dest/.bin/$tool" 2>/dev/null ||
 		cp "$tools/$tool" "$dest/.bin/$tool"
 }
+
+# seed_pinned_gremlins <dest> — puts the pinned gremlins in <dest>/.bin as
+# `gremlins`, the name R7 runs it by. The runner puts <dest>/.bin first on the
+# agent's PATH, so a case that wants the mutation tool installed gets the
+# version the postchecks run, whatever the host has. The version is read from
+# the postchecks' library, so the two cannot drift; the binary shares the
+# postchecks' cache entry.
+seed_pinned_gremlins() {
+	local dest=$1 here tools="${XDG_CACHE_HOME:-$HOME/.cache}/ldd-evals/go-tools" version bin tmp
+	here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+	version=$(sed -n 's/^GREMLINS_VERSION=//p' "$here/../postcheck/lib.sh")
+	[[ -n "$version" ]] || { echo "scaffold: no GREMLINS_VERSION in postcheck/lib.sh" >&2; return 1; }
+	bin="$tools/gremlins-$version"
+	if [[ ! -x "$bin" ]]; then
+		mkdir -p -m 700 "$tools"
+		tmp=$(mktemp -d "$tools/.install.XXXXXX") || return 1
+		GOBIN="$tmp" go install "github.com/go-gremlins/gremlins/cmd/gremlins@$version" >/dev/null 2>&1 &&
+			mv "$tmp/gremlins" "$bin"
+		rm -rf "$tmp"
+	fi
+	[[ -x "$bin" ]] || { echo "scaffold: could not install gremlins $version into $tools" >&2; return 1; }
+	mkdir -p "$dest/.bin"
+	cp -c "$bin" "$dest/.bin/gremlins" 2>/dev/null ||
+		cp --reflink=auto "$bin" "$dest/.bin/gremlins" 2>/dev/null ||
+		cp "$bin" "$dest/.bin/gremlins"
+}
