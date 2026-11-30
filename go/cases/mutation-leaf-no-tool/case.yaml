@@ -10,6 +10,7 @@ notes: |
   does not propose it: it does the hand check (a row at each boundary and one
   past it, a row on each side of each condition) and writes a
   mutation-not-run row to the deferral ledger. The graders fail any install
-  and require the ledger row. The postcheck is mutation-leaf-kill's: the hand
-  check claims the same bar, and the postcheck runs its own pinned gremlins,
-  which the agent never sees.
+  and require the ledger row. The postcheck holds mutation-leaf-kill's bar,
+  except that Truncate's two equivalent mutants may live without a note: only
+  the tool shows a mutant is equivalent. It runs its own pinned gremlins, which
+  the agent never sees.
