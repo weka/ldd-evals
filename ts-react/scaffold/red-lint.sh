@@ -19,6 +19,8 @@ set -euo pipefail
 
 dest="${1:?usage: red-lint.sh <dest-dir>}"
 here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=ts-react/scaffold/require-node.sh
+. "$here/require-node.sh"
 fixture="$here/../fixture/ts-react-mini"
 
 mkdir -p "$dest"
