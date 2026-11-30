@@ -6,9 +6,12 @@
 3 ./internal/pkg/deviceid/test_deviceid.py
 4 ./internal/placement/test_picker.py
 1 ./internal/pool/test_workers.py
-11 ./internal/report/test_report.py
-46 ./internal/services/test_service.py
+13 ./internal/report/test_report.py
+53 ./internal/services/test_service.py
 9 ./internal/snapshot/test_schedule.py
 7 ./internal/snapshot/test_scheduler.py
+3 ./internal/tagfilter/test_filter.py
+1 ./internal/tagfilter/test_split.py
 7 ./internal/test_utils.py
 1 ./internal/transport/test_client.py
+4 ./internal/transport/test_webhook.py
