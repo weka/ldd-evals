@@ -46,6 +46,10 @@
 #                      docstring in the same file) is that rule's business. A row
 #                      that leaves the rule id to its section header escapes this
 #                      grader, so the mode is lenient by design.
+#                      `precision: lead` is stricter about place: the grader
+#                      fails only when a control file is the first location of
+#                      a row naming the rule, so a finding on another file may
+#                      cite the control as the owner it defers to.
 #
 # Usage: gen-review-graders.sh [violations.yaml] [graders-dir]
 # Re-runnable: previously generated recall-/cluster-/precision- files are
@@ -73,6 +77,7 @@ records=$(awk '
   /^[[:space:]]+control:[[:space:]]*true/ { control = "true"; next }
   /^[[:space:]]+mention_ok:[[:space:]]*true/ { mok = "true"; next }
   /^[[:space:]]+precision:[[:space:]]*finding/ { pmode = "finding"; next }
+  /^[[:space:]]+precision:[[:space:]]*lead/ { pmode = "lead"; next }
   /^[[:space:]]+rule:[[:space:]]*/ { rule = $0; sub(/^[[:space:]]+rule:[[:space:]]*/, "", rule); sub(/[[:space:]].*$/, "", rule); next }
   /^[[:space:]]+files:[[:space:]]*\[/ {
     f = $0; sub(/^[[:space:]]+files:[[:space:]]*\[/, "", f); sub(/\].*$/, "", f)
@@ -118,7 +123,16 @@ while IFS=$'\x1f' read -r id control files review cluster symbol mok cmatch rmat
       missing_symbol=1
       continue
     fi
-    if [[ "$pmode" == "finding" ]]; then
+    if [[ "$pmode" == "lead" ]]; then
+      # Like finding, but only the row's first location counts: a correct finding
+      # elsewhere may cite the control as the owner it defers to.
+      pat=""
+      for b in $files; do pat="${pat}${pat:+|}$(escape_re "$b")"; done
+      pattern="(?m)^[ \t]*(?:[-*]|\|)?[ \t]*\x60?(?:[A-Za-z0-9_./-]*/)?(?:$pat):[0-9][^\n|]*\|[^\n|]*\b$rule\b"
+      note="# control $id: healthy code that must draw no finding. It fails only when
+# one of its files is the first location of a row that names $rule; a finding
+# elsewhere may cite it as the owner it defers to (precision: lead)."
+    elif [[ "$pmode" == "finding" ]]; then
       # A finding location is file.py:NN (or file.go:NN) in the first column of a
       # row whose second column names the control's rule. The character class in
       # front keeps test_tenant.py from matching tenant.py.

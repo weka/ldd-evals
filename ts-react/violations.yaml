@@ -1795,7 +1795,7 @@
   files: [src/errors/publicMessage.ts, src/main.tsx]
   anchor: '^export function publicMessage\(|new QueryCache\(\{ onError: reportQueryError \}\)'
   symbol: 'publicMessage|reportQueryError'
-  precision: finding   # reports name publicMessage as the fix for the plants
+  precision: lead   # reports name publicMessage as the fix, and main.tsx as the owner that logs
   expect: { review: { findings: 0, note: "one exhaustive kind-to-message switch, one log line in the query cache" } }
 
 # ─── React-only plants (no Go or Python twin) ───────────────────────────────
