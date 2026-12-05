@@ -48,6 +48,16 @@ keeps a plugin clone at about 2 MB.
   scaffold does not, which is how a case measures the path where R7's mutation
   tool is not installed (`mutation-leaf-no-tool`) beside the path where it is
   (`mutation-leaf-kill`).
+- **The arm.** A run can give the agent something beside the plugin: the go-mini
+  default scaffold reads `LDD_EVAL_ARM` and runs `go/scaffold/arms/<arm>.sh` on the
+  scaffold, which must succeed or the scaffold fails. An arm writes only files
+  listed in the scaffold's `.git/info/exclude`, so the tree, the base commit and
+  `git status` stay those of a run with no arm. `lesson-static` adds the lessons in
+  `go/scaffold/arms/lesson-76.md` as an always-loaded `CLAUDE.local.md`; `harbor`
+  copies a Harbor install's hooks and MCP server into the scaffold's project-local
+  settings, since the runner's `--setting-sources project,local` keeps user-level
+  hooks out. The experiment they serve is in the plugin repository's
+  `docs/eval-memory-layer.md`.
 - **The hand-off.** The plugin repository's `scripts/evals.sh` clones this
   repository into an ignored `.evals/` directory and calls `task go:run` with
   `PLUGIN` set to its own plugin directory.

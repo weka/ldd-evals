@@ -20,4 +20,6 @@ git init -q
 git -c user.name=fixture -c user.email=fixture@example.com add -A
 git -c user.name=fixture -c user.email=fixture@example.com commit -q -m "go-mini: initial import"
 seed_pinned_tools "$PWD"
+. "$here/arms/arm.sh"
+apply_arm "$PWD"
 echo "scaffolded go-mini at $dest ($(git rev-parse --short HEAD))"
