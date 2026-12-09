@@ -44,10 +44,15 @@ keeps a plugin clone at about 2 MB.
 - **The agent's tools.** A scaffold puts pinned tools in `<scaffold>/.bin`, and
   the runner puts that directory first on the agent's `PATH`, so the agent runs
   the versions the postchecks run, whatever the host has installed. Go's
-  `scaffold/mutation-tool.sh` adds the pinned gremlins there; the default
-  scaffold does not, which is how a case measures the path where R7's mutation
-  tool is not installed (`mutation-leaf-no-tool`) beside the path where it is
-  (`mutation-leaf-kill`).
+  `scaffold/mutation-tool.sh` builds the pinned gremlins there. Go's
+  `scaffold/no-mutation-tool.sh` fails when gremlins is on `PATH` or in `GOPATH/bin`, which is how
+  a case measures the path where R7's mutation tool is not installed
+  (`mutation-leaf-no-tool`) beside the path where it is (`mutation-leaf-kill`).
+  A no-tool agent finds no gremlins binary on disk: a postcheck builds its
+  gremlins into a temporary folder and deletes it when it exits, the runner
+  points the agent's `GOBIN` at a temporary folder that it deletes when the run
+  ends, and the `mutation-leaf-kill` postcheck deletes the agent's copy in `.bin`.
+  `no-mutation-tool.sh` fails while any scaffold dir still holds one.
 - **The hand-off.** The plugin repository's `scripts/evals.sh` clones this
   repository into an ignored `.evals/` directory and calls `task go:run` with
   `PLUGIN` set to its own plugin directory.

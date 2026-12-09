@@ -55,8 +55,8 @@ Each fixture pins its tool versions. The PATH supplies only the runtimes:
   toolchain go1.26.10, which the go command downloads once. The go-mini Taskfile pins
   golangci-lint v2.11.4, which cannot read the packages of Go 1.27. The scaffold installs
   golangci-lint once into `~/.cache/ldd-evals/go-tools` (or under `$XDG_CACHE_HOME`) and
-  copies it into each scaffold's `.bin/`. The gremlins postcheck installs gremlins v0.6.0
-  once into the same folder. go-mini's `.gremlins.yaml` sets the gremlins timeout
+  copies it into each scaffold's `.bin/`. A gremlins postcheck builds gremlins v0.6.0 into a
+  temporary folder and deletes it when it exits, so no gremlins binary stays in the cache. go-mini's `.gremlins.yaml` sets the gremlins timeout
   coefficient to 50: with the default of 3, mutants time out at random on a fast host.
   The root `task lint` runs the same golangci-lint on the same toolchain over the runner.
 - Python: `uv`, `task` and `jq`. The py-mini Taskfile and the postchecks run Python 3.11,
