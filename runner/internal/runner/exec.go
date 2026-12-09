@@ -98,14 +98,21 @@ const connectorsOffVar = "ENABLE_CLAUDEAI_MCP_SERVERS=false"
 // "Async agent launched". Cloud sessions export it; a developer's shell does not.
 const autoBackgroundVar = "CLAUDE_AUTO_BACKGROUND_TASKS"
 
-// agentEnv is the environment the agent runs in: the runner's own, then the
-// case's variables, which win over the runner's, with IS_SANDBOX=1 added
-// (bypassPermissions is refused for root without it), connectorsOffVar added,
-// and autoBackgroundVar removed from both, so a run measures the plugin's
-// waiting behavior rather than the host's.
+// noInstalledPluginsVar points the plugin scripts' list of installed plugins
+// at a path that is not a file, so they find none. --setting-sources keeps this
+// machine's plugins out of claude itself, but the scripts read the list from
+// disk: without it, the generic plugin hands each language to the plugin
+// installed for it, and the run measures that plugin instead.
+const noInstalledPluginsVar = "LDD_INSTALLED_PLUGINS=" + os.DevNull
+
+// agentEnv is the environment the agent runs in: the runner's own, then
+// noInstalledPluginsVar, then the case's variables, which win over both, with
+// IS_SANDBOX=1 added (bypassPermissions is refused for root without it),
+// connectorsOffVar added, and autoBackgroundVar removed from both, so a run
+// measures the plugin's waiting behavior rather than the host's.
 func agentEnv(environ, caseEnv []string) []string {
-	env := make([]string, 0, len(environ)+len(caseEnv)+1)
-	for _, kv := range slices.Concat(environ, caseEnv) {
+	env := make([]string, 0, len(environ)+len(caseEnv)+3)
+	for _, kv := range slices.Concat(environ, []string{noInstalledPluginsVar}, caseEnv) {
 		if strings.HasPrefix(kv, autoBackgroundVar+"=") {
 			continue
 		}

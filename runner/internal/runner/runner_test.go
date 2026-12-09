@@ -329,6 +329,26 @@ func TestRunner_AgentDoesNotInheritAutoBackground(t *testing.T) {
 	}
 }
 
+func TestRunner_AgentFindsNoInstalledPlugin(t *testing.T) {
+	t.Setenv("LDD_INSTALLED_PLUGINS", "/host/installed_plugins.json")
+	fakeClaude(t, "#!/bin/bash\necho \"installed=${LDD_INSTALLED_PLUGINS-unset}\" >&2\n")
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
+	if !strings.Contains(res.Error, "installed="+os.DevNull) {
+		t.Errorf("agent env (from stderr in Error) = %q, want LDD_INSTALLED_PLUGINS=%s over the host's value", res.Error, os.DevNull)
+	}
+}
+
+func TestRunner_CaseSetsInstalledPlugins(t *testing.T) {
+	fakeClaude(t, "#!/bin/bash\necho \"installed=${LDD_INSTALLED_PLUGINS-unset}\" >&2\n")
+	caseYAML := "schema_version: \"1.1\"\ncontext:\n  scaffold_script: ../scaffold/default.sh\ntier: cheap\nenv:\n  LDD_INSTALLED_PLUGINS: plugins.json\n"
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader, "case.yaml": caseYAML})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
+	if !strings.Contains(res.Error, "installed=plugins.json") {
+		t.Errorf("agent env (from stderr in Error) = %q, want the case's LDD_INSTALLED_PLUGINS", res.Error)
+	}
+}
+
 func TestRunner_AgentPluginLeavesOutTheSuite(t *testing.T) {
 	// The fake claude names, on stderr, what the agent can see under its plugin dir.
 	fakeClaude(t, "#!/bin/bash\nwhile [[ $# -gt 0 ]]; do [[ $1 == --plugin-dir ]] && dir=$2; shift; done\n"+
