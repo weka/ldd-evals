@@ -19,7 +19,7 @@ export function parseRegion(raw: string): Region {
 }
 
 function isRegion(raw: string): raw is Region {
-  return (REGIONS as readonly string[]).includes(raw)
+  return REGIONS.some((region) => region === raw)
 }
 
 /** Maps a region to the storage zone its snapshots are written to. */

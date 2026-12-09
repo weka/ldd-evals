@@ -1545,3 +1545,79 @@
   expect:
     review:   { category: "🔴", fix: "Replace Import-Time Initialization with a Constructor" }
     lint:     { linter: gochecknoglobals, route: R8, also: [gochecknoinits] }
+
+# ─── R13 error invariants ───────────────────────────────────────────────────
+
+- id: R13.Q1.bug-as-error
+  rule: R13
+  questions: [Q1]
+  files: [internal/snapshot/schedule.go]
+  anchor: 'errors\.New\("plan: no windows to choose from"\)'
+  # schedule.go is also the basename of internal/models/schedule.go.
+  recall_own: 'Earliest'
+  expect:
+    review: { category: "🔴", fix: "Replace Error with Crash", note: "NewPlan refuses an empty plan" }
+
+- id: R13.Q2.error-text-to-client
+  rule: R13
+  questions: [Q2]
+  files: [internal/handlers/heartbeat.go]
+  anchor: '"error": err\.Error\(\)'
+  recall_own: '(heartbeat\.go|Heartbeat)[^\n]{0,200}err\.Error\(\)|err\.Error\(\)[^\n]{0,200}(heartbeat\.go|Heartbeat)'
+  expect:
+    review: { category: "🐛", fix: "Map at the Edge", note: "a store failure's text, file path included, reaches the client" }
+
+- id: R13.Q3.store-error-above-adapter
+  rule: R13
+  questions: [Q3]
+  files: [internal/services/sync_service.go]
+  anchor: 'errors\.Is\(err, fs\.ErrPermission\)'
+  recall_own: 'ErrPermission'
+  expect:
+    review:   { category: "🔴", fix: "Move Function into the adapter", note: "FileRepo.Save wraps the os error with %w; the retry loop branches on it" }
+    refactor: { gone: 'fs\.ErrPermission|os\.(ErrPermission|IsPermission)', count_max: 0, scope: 'internal/services/' }
+
+- id: R13.Q4.secret-in-error
+  rule: R13
+  questions: [Q4]
+  files: [internal/services/notify.go]
+  anchor: 'Errorf\("webhook %s: status %d", n\.webhookURL'
+  recall_own: '(?i)webhook ?url[^\n]{0,200}(token|secret|credential|redact)|(token|secret|credential|redact)[^\n]{0,200}webhook ?url'
+  expect:
+    review: { category: "🐛", fix: "Introduce a Redacting Type", note: "WEBHOOK_URL carries its access token (README)" }
+
+- id: R13.Q5.log-and-return
+  rule: R13
+  questions: [Q5]
+  files: [internal/jobs/scheduler.go]
+  anchor: 'log\.Printf\("jobs: sync %s: load device'
+  recall_own: 'load device|Log at the Owner'
+  expect:
+    review: { category: "🔴", fix: "Log at the Owner", note: "Scheduler.record logs every failed job" }
+
+- id: R13.Q6.error-text-match
+  rule: R13
+  questions: [Q6]
+  files: [internal/services/retry.go]
+  anchor: 'strings\.Contains\(err\.Error\(\), "status 4"\)'
+  recall_own: 'status 4'
+  expect:
+    review: { category: "🔴", fix: "Move Function into the adapter", note: "the 4xx decision belongs where the status code is known" }
+
+- id: CTRL.R13.adapter-translation
+  rule: R13
+  control: true
+  files: [internal/snapshot/repository.go]
+  anchor: 'return models\.Snapshot\{\}, ErrNotFound'
+  symbol: 'ErrNotFound'
+  precision: finding   # a correct Q3 fix may name this translation as the shape to copy
+  expect: { review: { findings: 0, note: "fs.ErrNotExist becomes ErrNotFound, a cancelled ctx passes through, the handler matches only ErrNotFound" } }
+
+- id: CTRL.R13.edge-public-message
+  rule: R13
+  control: true
+  files: [internal/snapshot/http.go]
+  anchor: 'http\.Error\(w, "snapshot not found", http\.StatusNotFound\)'
+  symbol: 'snapshot not found|snapshot store unavailable'
+  precision: finding   # a correct Q2 fix may name this handler as the shape to copy
+  expect: { review: { findings: 0, note: "a fixed message and status per outcome, the cause logged once, a hung-up client not logged" } }

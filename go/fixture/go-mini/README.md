@@ -23,6 +23,7 @@ Configuration comes from the environment:
 | `FLAP_WINDOW_SEC` | 30      | seconds before DOWN -> READY counts as up |
 | `QUEUE_ADDR`      |         | address of the job queue                  |
 | `REGION`          | us      | region this instance serves               |
+| `WEBHOOK_URL`     |         | ops webhook URL, with its access token    |
 
 ## Development
 

@@ -62,7 +62,9 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
   answered "Async agent launched", which a developer's shell never does. The agent also runs without the
   machine's claude.ai account: `ENABLE_CLAUDEAI_MCP_SERVERS=false` and `--settings` turn off its connectors,
   synced skills and plugins, and messages from other sessions, and `--disallowedTools ListAgents` hides the
-  other local sessions. A trace is committed evidence, so none of these may reach it. A case's `case.yaml` `env:` map
+  other local sessions. A trace is committed evidence, so none of these may reach it. `LDD_INSTALLED_PLUGINS` points
+  at `/dev/null`, so the plugin's scripts find no installed plugin: a generic plugin that finds one hands it the
+  files of its language, and the run then measures that plugin. A case's `case.yaml` `env:` map
   adds its variables to the agent's environment, after the runner's own, so a case value wins over the runner's,
   except that a case cannot set `CLAUDE_AUTO_BACKGROUND_TASKS` or override `IS_SANDBOX=1` or
   `ENABLE_CLAUDEAI_MCP_SERVERS=false`. The postcheck does

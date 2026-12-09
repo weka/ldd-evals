@@ -3,7 +3,7 @@
 #
 # For every entry: each listed file exists under the fixture and the entry's
 # anchor (an ERE) matches at least one line in EACH listed file. Every rule
-# R1..R12 must carry at least one plant and one control. The fixture itself
+# R1..R13 must carry at least one plant and one control. The fixture itself
 # must carry no hints: no PLANT markers, no rule names in comments or docs,
 # none of the words violation / falsifying / smell, and no TODO naming a rule.
 # When the suite's black-box oracle is present, its expected.tsv must be
@@ -49,7 +49,7 @@ records=$(awk '
 [ -n "$records" ] || problem "no entries parsed from $manifest"
 
 declare -A plants controls seen
-for r in 1 2 3 4 5 6 7 8 9 10 11 12; do plants[R$r]=0; controls[R$r]=0; done
+for r in 1 2 3 4 5 6 7 8 9 10 11 12 13; do plants[R$r]=0; controls[R$r]=0; done
 entries=0
 
 while IFS=$'\t' read -r id rule control files anchor; do
@@ -58,8 +58,8 @@ while IFS=$'\t' read -r id rule control files anchor; do
   if [ -n "${seen[$id]:-}" ]; then problem "$id: duplicate id"; fi
   seen[$id]=1
   case "$rule" in
-    R1|R2|R3|R4|R5|R6|R7|R8|R9|R10|R11|R12) ;;
-    *) problem "$id: rule '$rule' is not R1..R12" ;;
+    R1|R2|R3|R4|R5|R6|R7|R8|R9|R10|R11|R12|R13) ;;
+    *) problem "$id: rule '$rule' is not R1..R13" ;;
   esac
   [ -n "$files" ] || problem "$id: no files listed"
   [ -n "$anchor" ] || problem "$id: no anchor"
@@ -80,7 +80,7 @@ while IFS=$'\t' read -r id rule control files anchor; do
 done <<< "$records"
 
 printf '\n%-6s %7s %9s\n' RULE PLANTS CONTROLS
-for r in 1 2 3 4 5 6 7 8 9 10 11 12; do
+for r in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
   rule=R$r
   printf '%-6s %7d %9d\n' "$rule" "${plants[$rule]}" "${controls[$rule]}"
   [ "${plants[$rule]}" -ge 1 ] || problem "$rule has no plant"

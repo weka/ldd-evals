@@ -1,9 +1,11 @@
 package snapshot
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,6 +14,9 @@ import (
 
 	"example.com/go-mini/internal/models"
 )
+
+// ErrNotFound reports that the store holds no snapshot with the requested id.
+var ErrNotFound = errors.New("snapshot not found")
 
 // Repository stores one JSON file per snapshot under a directory.
 type Repository struct {
@@ -48,6 +53,19 @@ func (r Repository) Delete(id string) error {
 		return fmt.Errorf("snapshot repository: delete %s: %w", id, err)
 	}
 	return nil
+}
+
+// Get returns the snapshot stored under id. A canceled ctx comes back as its
+// own error, so callers can still tell it apart.
+func (r Repository) Get(ctx context.Context, id string) (models.Snapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return models.Snapshot{}, fmt.Errorf("snapshot repository: get %s: %w", id, err)
+	}
+	sn, err := r.read(url.PathEscape(id) + ".json")
+	if errors.Is(err, fs.ErrNotExist) {
+		return models.Snapshot{}, ErrNotFound
+	}
+	return sn, err
 }
 
 // List returns the snapshots of deviceID, oldest first.

@@ -19,7 +19,11 @@ export function RetentionForm() {
     try {
       applyPolicy(new Date(), raw, [])
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err))
+      setMessage(
+        err instanceof Error && err.message.includes('out of range')
+          ? 'retention out of range: keep snapshots for 1 to 365 days'
+          : 'enter a retention such as 30d'
+      )
       return
     }
     prefs.set(RETENTION_KEY, value)

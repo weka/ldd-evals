@@ -116,6 +116,7 @@ func Sync(ctx context.Context, repo repository.DeviceRepository, job models.Job)
 	}
 	d, err := repo.Get(ctx, job.Tenant, id.String())
 	if err != nil {
+		log.Printf("jobs: sync %s: load device %s: %v", job.ID, id, err)
 		return fmt.Errorf("jobs: sync %s: %w", job.ID, err)
 	}
 	region := common.DefaultRegion

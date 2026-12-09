@@ -7,7 +7,7 @@
 #
 # A grader is copied when it is a `regex` grader whose file name and pattern
 # carry nothing the hand-written 1.x plugin never promised: no rule id
-# (R1–R12, Q<n>), no cluster or Container, no skeptic verdict, no Stop check,
+# (R1–R13, Q<n>), no cluster or Container, no skeptic verdict, no Stop check,
 # no report banner, category emoji or Fix-pattern move name. What survives are
 # the file-anchor graders (`config\.ts:[0-9]+`, the generated recall-*, the
 # precision-* that read a file or symbol) and the symbol graders (`baseUrl`,
@@ -24,7 +24,7 @@ NAME_SKIP='^(cluster-|fix-|skeptic-|stop-check|rule-cited|no-edit|no-write|no-mu
 # Words in a grader's `pattern:` line that name the plugin's protocol rather than
 # the plant. The pattern is tested with its `\b` tokens removed, so `\bR1\b`
 # reads as R1; the rule and question ids are matched as whole tokens.
-CONTENT_SKIP='(^|[^A-Za-z0-9_])R(1[0-2]|[1-9])([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])Q[0-9]|[Cc]luster|Container|CONFIRMED|REFUTED|Stop check|CODE REVIEW|Readiness|POLISH|Domain Type|Parameter Object|Leaf Type|Collection Type|Clean Island|Push the Global|Null Object|Failure from Absence|Name enum strings|skeptic|hunter|critic|\xf0\x9f\x90\x9b|\xf0\x9f\x94\xb4|\xf0\x9f\x9f\xa1|\xf0\x9f\x9f\xa2|\xf0\x9f\x94\x97'
+CONTENT_SKIP='(^|[^A-Za-z0-9_])R(1[0-3]|[1-9])([^A-Za-z0-9_]|$)|(^|[^A-Za-z0-9_])Q[0-9]|[Cc]luster|Container|CONFIRMED|REFUTED|Stop check|CODE REVIEW|Readiness|POLISH|Domain Type|Parameter Object|Leaf Type|Collection Type|Clean Island|Push the Global|Null Object|Failure from Absence|Name enum strings|skeptic|hunter|critic|\xf0\x9f\x90\x9b|\xf0\x9f\x94\xb4|\xf0\x9f\x9f\xa1|\xf0\x9f\x9f\xa2|\xf0\x9f\x94\x97'
 
 neutral_of() { # twin dir -> neutral dir name
   case "$1" in

@@ -1,12 +1,12 @@
 """Decides when a device is snapshotted and when its old snapshots go away."""
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from internal.models.snapshot import Snapshot
 from internal.snapshot.config import retention_days
 from internal.snapshot.policy import apply_policy
-from internal.snapshot.repository import Repository
+from internal.snapshot.repository import Repository, SnapshotNotFoundError
 from internal.snapshot.schedule import Plan
 from internal.snapshot.snapshot import new
 
@@ -46,3 +46,11 @@ class Scheduler:
         for sn in expired:
             self.store.delete(sn.id)
         return expired
+
+    def age(self, snapshot_id: str) -> timedelta | None:
+        """Return how long ago the snapshot was taken, or None when the store has no such id."""
+        try:
+            sn = self.store.get(snapshot_id)
+        except SnapshotNotFoundError:
+            return None
+        return self.now() - sn.created_at

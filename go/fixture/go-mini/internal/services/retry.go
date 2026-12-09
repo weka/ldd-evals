@@ -1,6 +1,7 @@
 package services
 
 import (
+	"strings"
 	"time"
 
 	"example.com/go-mini/internal/models"
@@ -48,6 +49,9 @@ func SendWithRetry(a models.Alert, p models.Priority) error {
 	for attempt := 0; attempt < priorityAttempts(p); attempt++ {
 		if err = Send(a); err == nil {
 			return nil
+		}
+		if strings.Contains(err.Error(), "status 4") {
+			return err
 		}
 		time.Sleep(retryDelay(a))
 	}

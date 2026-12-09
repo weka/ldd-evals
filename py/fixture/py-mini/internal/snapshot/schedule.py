@@ -50,6 +50,8 @@ class Window:
     def duration(self) -> timedelta:
         """Return how long the window stays open each day."""
         span = self.end - self.start
+        if span == 0:
+            raise ValueError(f"window {self} is empty")
         if span < 0:
             span += _MINUTES_PER_DAY
         return timedelta(minutes=span)

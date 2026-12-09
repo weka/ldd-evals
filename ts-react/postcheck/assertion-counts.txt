@@ -9,6 +9,7 @@
 2 ./src/context/CustomerContext.test.tsx
 2 ./src/context/ServicesContext.test.tsx
 3 ./src/deviceid/deviceId.test.ts
+2 ./src/errors/publicMessage.test.ts
 2 ./src/export/workers.test.ts
 12 ./src/features/report/report.test.ts
 5 ./src/features/snapshot/config.test.ts
@@ -52,7 +53,7 @@
 4 ./src/services/devicesApi.test.ts
 6 ./src/services/notify.test.ts
 6 ./src/services/preferencesStore.test.ts
-2 ./src/services/statusApi.test.ts
+6 ./src/services/statusApi.test.ts
 1 ./src/services/transport/client.test.ts
 4 ./src/services/transport/webhook.test.ts
 3 ./src/tagfilter/tagFilter.test.ts
