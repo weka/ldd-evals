@@ -50,16 +50,22 @@ seed_pinned_gremlins() {
 }
 
 # refuse_gremlins_on_path — removes the gremlins binaries that older versions
-# of this suite cached, then fails when the agent can still find a gremlins
-# binary this suite put on disk or run one by name: a case that measures the
-# path without the mutation tool is not valid then. A scaffold dir keeps
-# .bin/gremlins while a mutation-leaf-kill run is in progress, and after it
-# when the run was not this suite's current version.
+# of this suite cached. Then it fails when the agent can still get a gremlins
+# binary: on PATH, in GOPATH/bin, or in a scaffold dir's .bin. A case that
+# measures the path without the mutation tool is not valid then. A scaffold
+# dir keeps .bin/gremlins while a mutation-leaf-kill run is in progress, and
+# after it when that run was from an older version of this suite.
 refuse_gremlins_on_path() {
 	local tools="${XDG_CACHE_HOME:-$HOME/.cache}/ldd-evals/go-tools" found
 	rm -f "$tools"/gremlins-*
 	if found=$(command -v gremlins); then
 		echo "scaffold: gremlins is on PATH at $found; remove it, or take its folder off PATH, to run this case" >&2
+		return 1
+	fi
+	# An agent puts GOPATH/bin on its PATH when it looks for a Go tool.
+	found="$(go env GOPATH 2>/dev/null | cut -d: -f1)/bin/gremlins"
+	if [[ -e "$found" ]]; then
+		echo "scaffold: gremlins is in GOPATH/bin at $found; remove it to run this case" >&2
 		return 1
 	fi
 	found=$(compgen -G "${TMPDIR:-/tmp}/ldd-eval-*/.bin/gremlins" || true)

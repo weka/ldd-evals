@@ -45,7 +45,7 @@ keeps a plugin clone at about 2 MB.
   the runner puts that directory first on the agent's `PATH`, so the agent runs
   the versions the postchecks run, whatever the host has installed. Go's
   `scaffold/mutation-tool.sh` builds the pinned gremlins there. Go's
-  `scaffold/no-mutation-tool.sh` fails when gremlins is on `PATH`, which is how
+  `scaffold/no-mutation-tool.sh` fails when gremlins is on `PATH` or in `GOPATH/bin`, which is how
   a case measures the path where R7's mutation tool is not installed
   (`mutation-leaf-no-tool`) beside the path where it is (`mutation-leaf-kill`).
   A no-tool agent finds no gremlins binary on disk: a postcheck builds its
