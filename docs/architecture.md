@@ -51,7 +51,8 @@ keeps a plugin clone at about 2 MB.
   A no-tool agent finds no gremlins binary on disk: a postcheck builds its
   gremlins into a temporary folder and deletes it when it exits, the runner
   points the agent's `GOBIN` at a temporary folder that it deletes when the run
-  ends, and `no-mutation-tool.sh` deletes the copy in each kept scaffold's `.bin`.
+  ends, and the `mutation-leaf-kill` postcheck deletes the agent's copy in `.bin`.
+  `no-mutation-tool.sh` fails while any scaffold dir still holds one.
 - **The hand-off.** The plugin repository's `scripts/evals.sh` clones this
   repository into an ignored `.evals/` directory and calls `task go:run` with
   `PLUGIN` set to its own plugin directory.

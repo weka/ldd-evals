@@ -49,16 +49,23 @@ seed_pinned_gremlins() {
 		{ echo "scaffold: could not build gremlins $version into $dest/.bin" >&2; return 1; }
 }
 
-# refuse_gremlins_on_path — removes the gremlins binaries this suite leaves on
-# disk: the ones older versions of it cached, and the ones in the .bin of
-# scaffolds that `ldd-eval run --keep-temp` kept. No postcheck reads those. It
-# then fails when the agent can still run gremlins by name: a case that
-# measures the path without the mutation tool is not valid on such a host.
+# refuse_gremlins_on_path — removes the gremlins binaries that older versions
+# of this suite cached, then fails when the agent can still find a gremlins
+# binary this suite put on disk or run one by name: a case that measures the
+# path without the mutation tool is not valid then. A scaffold dir keeps
+# .bin/gremlins while a mutation-leaf-kill run is in progress, and after it
+# when the run was not this suite's current version.
 refuse_gremlins_on_path() {
 	local tools="${XDG_CACHE_HOME:-$HOME/.cache}/ldd-evals/go-tools" found
-	rm -f "$tools"/gremlins-* "${TMPDIR:-/tmp}"/ldd-eval-*/.bin/gremlins
+	rm -f "$tools"/gremlins-*
 	if found=$(command -v gremlins); then
 		echo "scaffold: gremlins is on PATH at $found; remove it, or take its folder off PATH, to run this case" >&2
+		return 1
+	fi
+	found=$(compgen -G "${TMPDIR:-/tmp}/ldd-eval-*/.bin/gremlins" || true)
+	if [[ -n "$found" ]]; then
+		echo "scaffold: scaffold dirs hold gremlins; wait for their runs to end, or delete them, to run this case:" >&2
+		echo "$found" >&2
 		return 1
 	fi
 }

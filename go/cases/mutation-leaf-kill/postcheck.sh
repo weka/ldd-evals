@@ -11,6 +11,10 @@ done
 # The pinned gremlins, built for this postcheck and deleted when it exits.
 use_pinned_gremlins
 
+# The agent's copy goes: a kept scaffold dir must not give the gremlins binary
+# to a later mutation-leaf-no-tool run. This postcheck runs its own copy.
+rm -f "$EVAL_DIR/.bin/gremlins"
+
 # lived_in <pkg-dir> — count of LIVED lines gremlins reports for one package;
 # a run that fails or times out counts as "everything lived" so it cannot pass.
 # gremlins gives each mutant three times the coverage run's duration. On a fast
