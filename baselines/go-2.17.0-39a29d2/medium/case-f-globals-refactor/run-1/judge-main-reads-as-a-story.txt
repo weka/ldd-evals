@@ -1,0 +1,43 @@
+--- vote 1: PASS ---
+Analyzing the FOCUS file against the CRITERIA and RUBRIC:
+
+**Point 1: Configuration loading**
+Configuration is loaded once at line 28 with `cfg := env.Load()`. All config values are obtained from the `cfg` variable (e.g., `cfg.FlapWindowSec`, `cfg.BatchSize`, `cfg.NumWorkers`, `cfg.Region`). No `env.Config.X` reads exist. The `os.Getenv` calls in `listenAddr()` and `defaultStorePath()` are small wiring helpers allowed by the rubric, as are the `os.Getenv("WEBHOOK_URL")` and `os.Getenv("PORT")` calls in main's body. ✓
+
+**Point 2: One-altitude story**
+The body flows linearly as a composition narrative: (1) flags and config load, (2) leaf values (store, context, jitter), (3) services (Notifier, AuditLog, DeviceService), (4) scheduler orchestrator, (5) handler setup and routes, (6) server startup. Each step is a named call or assignment. The health check and jitter are lightweight operational setup, not narrative breaks. ✓
+
+**Point 3: No business logic**
+Main contains no string parsing (helper functions handle it), no status comparisons, no retry loops. The helpers (`grantsFor`, `mustOpenFileRepo`, `listenAddr`, `defaultStorePath`, `healthz`) are small wiring functions, all permitted by the rubric. ✓
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Analyzing the code against each rubric criterion:
+
+**Criterion 1 (Configuration once at top, individual values handed to constructors):**
+- Line 24: `cfg := env.Load()` loads configuration once at the top ✓
+- Lines 49, 51: Individual config fields (`cfg.FlapWindowSec`, `cfg.BatchSize`, `cfg.NumWorkers`) are extracted and passed to constructors, not the whole struct ✓
+- No `env.Config.X` syntax anywhere; uses `cfg.X` instead ✓
+- `os.Getenv` calls for webhook URL, port, and store path appear in main and small helpers—explicitly permitted per the criterion ✓
+
+**Criterion 2 (Story at one altitude: load → build leaves → build services → serve):**
+- Lines 20–24: Parse flags, load config
+- Lines 26–45: Build leaf values (store/repo conditional logic, context, store readability check)
+- Lines 47–56: Build services (notifier, audit, svc), scheduler, routes/handlers
+- Lines 58–65: Serve (HTTP server)
+
+The narrative flows consistently at the composition root altitude, each step a named call or simple assignment. ✓
+
+**Criterion 3 (No business logic in main):**
+- Flag parsing and conditional store selection (lines 20–39): wiring logic ✓
+- `time.Sleep` jitter (lines 26–27): deployment/wiring logic with explanatory comment, not business logic ✓
+- Store sanity check (lines 44–45): pre-flight validation, not business logic ✓
+- Helpers (`grantsFor`, `mustOpenFileRepo`, `listenAddr`, `defaultStorePath`) are small wiring or error-handling utilities, explicitly allowed ✓
+- No string parsing, status comparisons, or retry loops ✓
+
+**Fail conditions:**
+- Main does not read `env.Config` (uses `cfg` instead) ✓
+- Main does not thread the whole config struct—only individual extracted values are passed to constructors ✓
+
+VERDICT: PASS

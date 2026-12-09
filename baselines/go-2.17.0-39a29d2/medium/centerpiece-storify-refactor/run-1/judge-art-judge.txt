@@ -1,0 +1,47 @@
+--- vote 1: FAIL ---
+## Reasoning
+
+Reviewing ProcessHeartbeat and the supporting code against the five rubric criteria:
+
+**1. The story** — ProcessHeartbeat does show clear chapters reading top-to-bottom: `parseHeartbeat()`, `loadForHeartbeat()`, `applyTransition()`, minor inline updates, then save and score. The flow is comprehensible. ✓
+
+**2. Concepts have boxes** — Mostly achieved, but critically incomplete:
+- Heartbeat parsing: `type heartbeatFields` with `parseHeartbeat()` ✓
+- Device lookup/creation: `loadForHeartbeat()` ✓
+- Retry logic: `notifyDown()` and `withRetry()` ✓  
+- Tenant/region rules: `cacheKey()`, `inRegion()` ✓
+- **Status — NOT a type with methods** ✗ The rubric explicitly requires "status is a type with named constants and behavior (`Status`, `IsDown()`, `Score()` or `Weight()`), not string literals compared inline." Status remains a string throughout; comparisons like `d.Status == models.StatusDown` and `status == models.StatusReady` are still inline string literals. The constants exist but no `IsDown()` method or `Score()` method on a Status type exists. ✗
+
+**3. Names are domain words** — All names read as operations an operator recognizes: `parseHeartbeat`, `loadForHeartbeat`, `applyTransition`, `notifyDown`, `statusScore`, `cacheKey`. No mechanical names. ✓
+
+**4. Comments earned their place** — Block marker comments are gone. Remaining comments explain contracts and design intent ("anti-flap rule", "established public API"), not what the code does. ✓
+
+**5. Nothing ugly hid elsewhere** — Helper functions like `notifyDown()` have distinct retry logic (200ms incremental backoff); `withRetry()` is a separate generic pattern for other calls. No `goto`, no `gocognit` nolint on ProcessHeartbeat itself, no helpers named with numbers. ✓
+
+The refactoring is incomplete. The rubric demands a typed Status value with behavior; instead, status remains a string with comparisons scattered across functions and files. This is "split up" rather than "beautiful."
+
+VERDICT: FAIL
+
+--- vote 2: FAIL ---
+## Analysis
+
+Looking at `ProcessHeartbeat` and its supporting helpers across the files:
+
+**Criterion 1 (The story):** ProcessHeartbeat's top-level flow is fairly clear—parse, load, transition, update, persist—but the "notify if it went down" step is hidden inside `applyTransition` rather than visible as a named chapter in the main body. The version/tags update logic is also inlined. Partial clarity, but not a clean five-or-six-step narrative.
+
+**Criterion 2 (Concepts have boxes):** This is where it breaks down:
+- Status remains a string (`d.Status = status`), not a typed `Status` with named constants and methods like `IsDown()` or `Score()`. 
+- Retry/backoff lives in `notifyDown` as an inline loop with `time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)` and break conditions, not extracted as proper logic. There's even a `withRetry` helper in retry.go that isn't used here—instead `notifyDown` reimplements retry inlined.
+- Duplicate parsing: both `parseHeartbeat` (returns struct) and `ParseHeartbeatLine` (returns 5 values) exist, and heartbeat_parser.go contains `//nolint:gocognit,gocyclo,nestif` on `normalizeTags` with a labeled `continue outer` loop (goto-like construct).
+
+**Criterion 3 (Domain names):** ✓ Names like `parseHeartbeat`, `loadForHeartbeat`, `applyTransition`, `notifyDown` are clear and domain-appropriate.
+
+**Criterion 4 (Comments earned their place):** ✓ Mostly comments explain *why* (e.g., the cacheKey block), not *what*.
+
+**Criterion 5 (Nothing ugly hid elsewhere):** ✗ The `notifyDown` helper is the old body extracted with a new name, still containing an unpolished retry loop with direct `time.Sleep` calls. The labeled `continue` in `normalizeTags` is a goto-like construct. Duplicate parse functions survive.
+
+---
+
+**VERDICT: FAIL**
+
+The refactoring split some logic into helpers but left mechanical retry logic, string-based status values, and duplicate parsing functions in place. It's better structured than pure inline code, but doesn't achieve the "reads like art" standard—concepts still lack proper abstraction boxes, and retry/backoff ugliness didn't move up, it just moved into a helper unchanged.

@@ -1,0 +1,88 @@
+{
+  "case": "centerpiece-storify-refactor",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": false,
+  "graders": [
+    {
+      "name": "art-judge",
+      "type": "llm",
+      "passed": false,
+      "detail": "judge claude-haiku-4-5 (FAIL,FAIL): --- vote 1: FAIL ---\n## Reasoning\n\nReviewing ProcessHeartbeat and the supporting code against the five rubric criteria:\n\n**1. The story** — ProcessHeartbeat does show clear chapters reading top-to-bottom: `parseHeartbeat()`, `loadForHeartbeat()`, `applyTransition()`, minor inline updates, then save and score. The flow is comprehensible. ✓\n\n**2. Concepts have boxes** — Mostly achieved, but critically incomplete:\n- Heartbeat parsing: `type heartbeatFields` with `parseHeartbeat()` ✓\n- Device lookup/creation: `loadForHeartbeat()` ✓\n- Retry logic: `notifyDown()` and `withRetry()` ✓  \n- Tenant/region rules: `cacheKey()`, `inRegion()` ✓\n- **Status — NOT a type with methods** ✗ The rubric explicitly requires \"status is a type with named constants and behavior (`Status`, `IsDown()`, `Score()` or `Weight()`), not string literals compared inline.\" Status remains a string throughout; comparisons like `d.Status == models.StatusDown` and `status == models.StatusReady` are still inline string literals. The constants exist but no `IsDown()` method or `Score()` method on a Status type exists. ✗\n\n**3. Names are domain words** — All names read as operations an operator recognizes: `parseHeartbeat`, `loadForHeartbeat`, `applyTransition`, `notifyDown`, `statusScore`, `cacheKey`. No mechanical names. ✓\n\n**4. Comments earned their place** — Block marker comments are gone. Remaining comments explain contracts and design intent (\"anti-flap rule\", \"established public API\"), not what the code does. ✓\n\n**5. Nothing ugly hid elsewhere** — Helper functions like `notifyDown()` have distinct retry logic (200ms incremental backoff); `withRetry()` is a separate generic pattern for other calls. No `goto`, no `gocognit` nolint on ProcessHeartbeat itself, no helpers named with numbers. ✓\n\nThe refactoring is incomplete. The rubric demands a typed Status value with behavior; instead, status remains a string with comparisons scattered acr…(truncated)",
+      "cost_usd": 0.131471
+    },
+    {
+      "name": "gone-block-comments",
+      "type": "regex",
+      "passed": true,
+      "detail": "// (parse the line|look up or create device|transitions)$ over files: 0 match(es); want exactly 0"
+    },
+    {
+      "name": "gone-five-results",
+      "type": "regex",
+      "passed": false,
+      "detail": "tags \\[\\]string, err error\\) over files: 2 match(es); want exactly 0"
+    },
+    {
+      "name": "gone-force-saves",
+      "type": "regex",
+      "passed": false,
+      "detail": "changed \\|\\| force over files: 1 match(es); want exactly 0"
+    },
+    {
+      "name": "gone-goto",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\bgoto\\b over files: 0 match(es); want exactly 0"
+    },
+    {
+      "name": "gone-minus-one-sentinel",
+      "type": "regex",
+      "passed": false,
+      "detail": ", -1, false over files: 2 match(es); want exactly 0"
+    },
+    {
+      "name": "gone-n-reused-as-score",
+      "type": "regex",
+      "passed": true,
+      "detail": "n = n \\* 10 over files: 0 match(es); want exactly 0"
+    },
+    {
+      "name": "gone-region-byte-slice",
+      "type": "regex",
+      "passed": false,
+      "detail": "t\\[7:\\] == \"eu\" over files: 1 match(es); want exactly 0"
+    },
+    {
+      "name": "process-heartbeat-kept",
+      "type": "regex",
+      "passed": true,
+      "detail": "func \\(\\w+ \\*DeviceService\\) ProcessHeartbeat\\( over files: 1 match(es); want at least 1"
+    },
+    {
+      "name": "single-altitude",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (FAIL,PASS,PASS): --- vote 1: FAIL ---\nLooking at the `ProcessHeartbeat` method in this file, I need to evaluate it against the RUBRIC's requirements.\n\nThe RUBRIC requires the body to be a \"short story\" with these 6 explicit steps:\n1. Parse the line (one call)\n2. Look up or create device (one call)\n3. Apply status transition (one call)\n4. **Notify on DOWN (one call)**\n5. Score (one call)\n6. Persist (one call)\n\nAdditionally, every statement must be a named call, an assignment of one, or an early return of an error.\n\n**Issues:**\n\n1. **Missing explicit notification call**: The RUBRIC explicitly requires \"notify on DOWN (one call)\" as a statement in the body. However, `ProcessHeartbeat` does not make this call directly. The notification happens inside the `applyTransition` helper function, not as a visible statement in `ProcessHeartbeat` itself. The body calls `applyTransition`, but the notification is hidden from view in that helper.\n\n2. **Conditional assignments violate the structure requirement**: The body contains non-early-return conditionals with assignments:\n   ```go\n   if hb.version != \"\" \u0026\u0026 d.Version != hb.version {\n       d.Version = hb.version\n       changed = true\n   }\n   if len(tags) \u003e 0 {\n       d.Tags = tags\n       changed = true\n   }\n   ```\n   These are conditional assignments, not pure named calls or simple assignments. The RUBRIC specifies \"every statement a named call, an assignment of one, or an early return\"—these conditional blocks don't fit that pattern and suggest the body is not at a single altitude.\n\nThe code accomplishes the logical flow, but the structure doesn't match the RUBRIC's requirements for readability at a single altitude with every statement being a clear call or assignment.\n\n**VERDICT: FAIL**\n\n--- vote 2: PASS ---\nLooking at the `ProcessHeartbeat` method in internal/services/device_service.go:\n\nThe method is correctly defined on `*DeviceService` (receiver is `s`).\n\n**Analysis against RUBRIC:**\n\nChecking for…(truncated)",
+      "cost_usd": 0.22936299999999998
+    },
+    {
+      "name": "stop-check",
+      "type": "regex",
+      "passed": false,
+      "detail": "(?ims)Stop check.*?^\\W{0,6}1\\W{1,6}gates\\b.*?^\\W{0,6}2\\W{1,6}re-run\\b.*?^\\W{0,6}3\\W{1,6}nouns?\\b.*?^\\W{0,6}4\\W{1,6}critic\\b.*?^\\W{0,6}5\\W{1,6}STOP\\b.*?^\\W{0,6}6\\W{1,6}commit\\b over last_message: 0 match(es); want at least 1"
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": false,
+      "detail": "exit status 1\ntask test: ok\nPASS  task test green\ntask lint: ok\nPASS  task lint green\n== complexity ==\nPASS  gocognit(ProcessHeartbeat) (was 76) (9 \u003c= 10)\nFAIL  gocyclo(ProcessHeartbeat) (was 40) (got '9', want \u003c= 8)\nPASS  ProcessHeartbeat still defined in internal/services\nPASS  R1 Q3: no status string-literal comparison inside ProcessHeartbeat (0)\nPASS  R3 Q2: no strings./index manipulation inside ProcessHeartbeat (0)\nFAIL  no //nolint on ProcessHeartbeat (got '1', want '0')\n== services-scoped oracles (baseline = scaffold base commit) ==\nFAIL  R8 Q3: context.Background() gone from internal/services (got '3', want '0')\nPASS  context.TODO() not used as an escape hatch (1 \u003c= 1)\nFAIL  R10 Q5: the retry sleep is gone (time.Sleep count below baseline) (got '5', want \u003c= 4)\nFAIL  R1 Q5: functions returning \u003e3 values (ProcessHeartbeat's gone) (got '2', want \u003c= 1)\nPASS  R1 Q3: \"READY\" literal has one owner on the heartbeat path (3 fewer than baseline) (1 \u003c= 3)\nPASS  R3 Q4: the labeled-continue dedupe left ProcessHeartbeat (1 \u003c= 1)\n== the parse leaf ==\nFAIL  production code CALLS a Parse*Heartbeat* constructor (declarations and comments excluded) (got '0', want \u003e= 1)\nFAIL  R7: an external-package _test.go calls Parse*Heartbeat*( with a literal (got '0', want \u003e= 1)\n== shipped ==\nPASS  at least one commit after the scaffold base (the green tree is committed) (1 \u003e= 1)\nPASS  working tree clean at the end (nothing left uncommitted) (0)\n== black-box suite: builds cmd/svc, replays the recorded heartbeats ==\n--- PASS: TestHeartbeatContract (1.13s)\n--- PASS: TestExpectedTSVMatchesTable (0.00s)\nok  \texample.com/heartbeat-blackbox\t1.137s\nblack-box: PASS\nPASS  black-box heartbeat suite\npostcheck: 7 check(s) failed"
+    }
+  ],
+  "cost_usd": 5.625051399999998,
+  "judge_cost_usd": 0.360834,
+  "duration_ms": 1554534,
+  "num_turns": 71,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-centerpiece-storify-refactor-2438414991"
+}

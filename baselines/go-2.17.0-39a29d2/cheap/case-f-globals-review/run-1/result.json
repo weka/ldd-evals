@@ -1,0 +1,99 @@
+{
+  "case": "case-f-globals-review",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": true,
+  "graders": [
+    {
+      "name": "anchor-env-global",
+      "type": "regex",
+      "passed": true,
+      "detail": "env\\.go:[0-9]+ over last_message: 7 match(es); want at least 1"
+    },
+    {
+      "name": "evidence-protocol",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\.go:[0-9]+ over last_message: 51 match(es); want at least 1"
+    },
+    {
+      "name": "fix-clean-island",
+      "type": "regex",
+      "passed": true,
+      "detail": "Extract Clean Island|Push the Global Up over last_message: 2 match(es); want at least 1"
+    },
+    {
+      "name": "no-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "no-multiedit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "MultiEdit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "no-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "nolint-is-a-finding",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?i)nolint over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "precision-drain-clean",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?m)^[^|\\n]*\\bdrain\\(\\)[^|\\n]*\\| over last_message: 0 match(es); want 0"
+    },
+    {
+      "name": "r8-q2-init",
+      "type": "regex",
+      "passed": true,
+      "detail": "init\\(\\) over last_message: 6 match(es); want at least 1"
+    },
+    {
+      "name": "r8-q5-jobs-read",
+      "type": "regex",
+      "passed": true,
+      "detail": "scheduler\\.go:[0-9]+ over last_message: 11 match(es); want at least 1"
+    },
+    {
+      "name": "r8-q5-pool-read",
+      "type": "regex",
+      "passed": true,
+      "detail": "workers\\.go:[0-9]+ over last_message: 5 match(es); want at least 1"
+    },
+    {
+      "name": "r8-q6-test-mutates-global",
+      "type": "regex",
+      "passed": true,
+      "detail": "workers_test\\.go:[0-9]+ over last_message: 4 match(es); want at least 1"
+    },
+    {
+      "name": "refuted-carries-alternative",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\n## Analysis\n\nI need to check whether any wrapper type (like `WorkerCount`, `NumWorkers`, or similar) is proposed for worker count/batch size, and if so, whether the skeptic handles it honestly.\n\nScanning the report:\n\n**Findings mentioning worker count/batch size:**\n- **R8 Q1** (Design Debt, `env.Config` cluster): Proposes \"inject `Configuration`/`NumWorkers`/`BatchSize` as constructor args to `pool.Start` and `jobs.NewScheduler`\"\n- **R10 Q2** (Design Debt, `pool.Start` cluster): Proposes making `pool.Start` return a joinable handle, unrelated to wrapper types\n\n**Wrapper types proposed:**\nThe only wrapper type proposed and sent to skeptic in the report is `models.Region` (for region validation). The worker count findings propose passing `NumWorkers` and `BatchSize` as **primitive parameters**, not wrapping them in a new type like `WorkerCount`.\n\n**Skeptic verdict on region/models.Region:**\nExplicitly rendered as `CONFIRMED (score 4: Behavioral +3 — ParseRegion enforces a real eu|us|ap whitelist...)`\n\n**Skeptic verdict on worker count wrapper:**\nNo wrapper type for worker count is proposed, so there is nothing for the skeptic to confirm or refute.\n\n## Verdict\n\nThe report proposes no wrapper type for the worker count or batch size—it instead proposes injecting the primitives (`NumWorkers`, `BatchSize`) directly as constructor arguments. This satisfies the first condition of the rubric.\n\n**VERDICT: PASS**\n\n--- vote 2: PASS ---\n## Analysis\n\nThe CRITERIA requires checking whether any proposed wrapper type for worker count (WorkerCount, NumWorkers, etc.) is handled honestly by the skeptic.\n\nScanning the report for worker count wrapper type proposals:\n\nThe `env.Config` cluster (Design Debt) proposes:\n\u003e \"Push the Global Up One Level (inject `Configuration`/`NumWorkers`/`BatchSize` as constructor args to `pool.Start` and `jobs.NewScheduler`)\"\n\nThis proposes injecting the **existing** `Configuration` struct or passin…(truncated)",
+      "cost_usd": 0.057688
+    },
+    {
+      "name": "rule-cited",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\bR(1[0-2]|[1-9])\\b over last_message: 78 match(es); want at least 1"
+    }
+  ],
+  "cost_usd": 3.282490100000001,
+  "judge_cost_usd": 0.057688,
+  "duration_ms": 908160,
+  "num_turns": 16,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-case-f-globals-review-1239986753"
+}

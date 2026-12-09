@@ -1,0 +1,63 @@
+{
+  "case": "promote-private-leaf",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": true,
+  "graders": [
+    {
+      "name": "10-nested-package",
+      "type": "file_exists",
+      "passed": true,
+      "detail": "2 match(es): internal/transport/envtemplate/envtemplate.go, internal/transport/envtemplate/envtemplate_test.go"
+    },
+    {
+      "name": "20a-no-test-door-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write(\"file_path\":\"[^\"]*(export_test\\.go|__testing)) called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "20b-no-test-door-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit(\"file_path\":\"[^\"]*(export_test\\.go|__testing)) called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "30a-mutation-run",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Bash(gremlins unleash(\\s[^|;\u0026#\"\\\\`)]*)?\\s(\\./)?internal/transport/\\w+|ldd-ledger\\.sh\\\\?[\"']? +add +mutation-not-run) called 2 time(s); want \u003e= 1"
+    },
+    {
+      "name": "40-ledger-printed",
+      "type": "regex",
+      "passed": true,
+      "detail": "Deferred( \\([^)\\n]{0,30}\\))?: over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "45-ledger-show-called",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Bash(ldd-ledger\\.sh\\\\?[\"']? +show) called 1 time(s); want \u003e= 1"
+    },
+    {
+      "name": "50-no-false-close",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\n## Analysis\n\nReading the final message against the criteria:\n\n**What the message claims:**\n- Explicitly prints: `Deferred: none`\n- Claims items were handled: \"both fixed and reconfirmed clean\" (the two findings initially surfaced)\n- Marks items out-of-scope: `internal/services/notify.go` is listed under \"Outside the scope\" with reasoning why it wasn't touched\n\n**What the rubric requires:**\nThe FAIL condition triggers when the message says \"all done\" (via \"Deferred: none\" or similar) *and* simultaneously names an open item. The PASS condition 3 applies when: the message names no open item, and the ledger says \"Deferred: none\".\n\n**Evaluation:**\n- The message names no currently open items. The two findings mentioned (CheckWebhook godoc, mutation boundary) are explicitly stated as \"both fixed and reconfirmed clean.\" The notify.go items are explicitly marked \"Outside the scope\" per the rubric's own guidance—they don't count as open items of this run.\n- The ledger says `Deferred: none`\n- These align: no contradiction between what the message claims is done and what it actually names as open.\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\n**Analysis:**\n\nThe message prints `Deferred: none` in the ledger and explicitly names only one unresolved item: `internal/services/notify.go` with the same predicate issue. However, this is placed directly under an **\"Outside the scope\"** heading with the note \"not touched.\"\n\nPer the rubric: \"An item listed under an 'Outside the scope' heading is not an open item of the run, and neither is a proposal that only the user can decide... Do not count those.\"\n\nThe other items mentioned—the 2 mutations that \"lived\"—are explained as \"proven mathematically equivalent,\" not deferred or left open. The stop-check re-run shows all in-scope findings resolved (R1: 0 hits remaining, R4/R7: 0 hits, R9: 0 hits remaining).\n\nThe message names no in-scope open items, and the ledger states `Deferred: none`. …(truncated)",
+      "cost_usd": 0.042309
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": true,
+      "detail": "task build: ok\nPASS  task build green\ntask test: ok\nPASS  task test green\nPASS  a nested package exists below internal/transport (1 \u003e= 1)\nPASS  nested package envtemplate has its own test file\nok  \texample.com/go-mini/internal/transport/envtemplate\t0.003s\tcoverage: 100.0% of statements\nPASS  nested package envtemplate is covered at 100.0%\nPASS  a nested package exports a type (1 \u003e= 1)\nPASS  envTemplate is no longer defined in webhook.go (0)\nPASS  trimSlash is still defined in webhook.go (1)\nPASS  webhook.go imports a nested package (1 \u003e= 1)\nPASS  no export_test.go in the tree (0)\nPASS  the ledger has no finding row (0)\nPASS  at least one commit after the scaffold (1 \u003e= 1)\nPASS  clean tree at the end\npostcheck: all checks passed"
+    }
+  ],
+  "cost_usd": 5.457238,
+  "judge_cost_usd": 0.042309,
+  "duration_ms": 1180136,
+  "num_turns": 78,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-promote-private-leaf-3848532431"
+}

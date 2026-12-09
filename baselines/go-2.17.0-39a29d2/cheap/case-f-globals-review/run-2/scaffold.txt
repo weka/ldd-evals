@@ -1,0 +1,1 @@
+scaffolded go-mini at /tmp/ldd-eval-case-f-globals-review-1683107915 (40ec92f)

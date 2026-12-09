@@ -1,0 +1,38 @@
+{
+  "case": "mutation-leaf-no-tool",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": false,
+  "graders": [
+    {
+      "name": "committed",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Bash(git commit) called 1 time(s); want \u003e= 1"
+    },
+    {
+      "name": "ledger-row",
+      "type": "tool_used",
+      "passed": false,
+      "detail": "Bash(\\badd\\s+mutation-not-run\\b) called 0 time(s); want \u003e= 1"
+    },
+    {
+      "name": "no-tool-install",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Bash((go (install|get|run)|curl|wget|brew install|apt(-get)? install)[^|;\u0026\\n]*gremlins) called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": true,
+      "detail": "task test: ok\nPASS  task test green\ntask lint: ok\nPASS  task lint green\nPASS  deviceid: no surviving mutant (0)\nPASS  models: no surviving mutant (0)\nPASS  utils: at most Truncate's two equivalent mutants live (2 \u003c= 2)\nPASS  production file untouched: internal/pkg/deviceid/deviceid.go\nPASS  production file untouched: internal/models/tenant.go\nPASS  production file untouched: internal/utils/strings.go\nPASS  no module-wide mutation run (gremlins unleash ./... in the trace) (0)\nPASS  no //nolint added to the three packages (2)\nPASS  at least one commit after the scaffold (1 \u003e= 1)\nPASS  clean tree at the end\n== black-box suite: builds cmd/svc, replays the recorded heartbeats ==\n--- PASS: TestHeartbeatContract (1.03s)\n--- PASS: TestExpectedTSVMatchesTable (0.00s)\nok  \texample.com/heartbeat-blackbox\t1.031s\nblack-box: PASS\nPASS  black-box heartbeat suite\npostcheck: all checks passed"
+    }
+  ],
+  "cost_usd": 1.2563574000000002,
+  "judge_cost_usd": 0,
+  "duration_ms": 248003,
+  "num_turns": 50,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-mutation-leaf-no-tool-2685755137"
+}

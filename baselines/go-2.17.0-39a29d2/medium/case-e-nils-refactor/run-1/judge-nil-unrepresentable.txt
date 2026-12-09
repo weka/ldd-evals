@@ -1,0 +1,45 @@
+--- vote 1: PASS ---
+Looking at the FOCUS file against each rubric requirement:
+
+**Requirement 1 - Unexported fields:**
+The `sink` and `clock` fields are lowercase (unexported), so callers cannot build a Reporter via struct literal. ✓
+
+**Requirement 2 - Non-nilable or Null Object pattern:**
+- `sink *Sink`: While this is a nilable pointer type, NewReporter initializes it to `DiscardSink()` by default—the Null Object pattern. Options validate by rejecting nil, not by converting nil to a default.
+- `clock func() time.Time`: Similarly nilable, but initialized to `time.Now` by default. Options reject nil without converting it.
+
+Both follow the allowed Null Object pattern described in the rubric. ✓
+
+**Requirement 3 - No nil checks in methods; no constructor branches turning nil into defaults:**
+- `Record` and `FlushEvery` contain no nil checks. ✓
+- NewReporter doesn't turn nil arguments into defaults; it records validation errors via `WithSink` and `WithClock` options when nil is passed. ✓
+
+**Requirement 4 - Error return only when construction can fail:**
+NewReporter returns `(*Reporter, error)` because options can fail (they record errors if nil). It collects these via `errors.Join(r.errs...)` and returns them as construction failure—this is legitimate construction-time validation, not runtime nil-checking. ✓
+
+After NewReporter returns successfully, nil is not representable: both sink and clock are guaranteed non-nil values (either defaults or validated options). Attempts to pass nil trigger construction failure, returning a nil Reporter.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Looking at the FOCUS file against the RUBRIC requirements:
+
+**Requirement 1**: Fields are unexported (`sink`, `clock` are lowercase). ✓
+
+**Requirement 2**: 
+- Sink: defined as `*Sink` (nil-able pointer) but has a real default value `DiscardSink()` matching the "Null Object" pattern mentioned. ✓
+- Clock: defined as `func() time.Time` (nil-able func) with real default `time.Now`. Callers can pass custom clocks explicitly via `WithClock`. ✓
+
+**Requirement 3**:
+- Methods don't nil-check: `Record()` directly calls `r.sink.Write()` and `r.clock()` without guards. ✓
+- Constructor doesn't turn nil args into defaults: When `WithSink(nil)` or `WithClock(nil)` is passed, the option adds an error but leaves the field unchanged (keeping the original default), rather than explicitly converting nil to a default value. ✓
+
+**Requirement 4**: The constructor can still fail (returns `error` via `errors.Join`) when invalid options are passed. Construction failure via option validation is legitimate. ✓
+
+**Verification that nil is not representable**:
+- Struct literals impossible (unexported fields)
+- Successful `NewReporter()` returns always initialize to non-nil defaults
+- Passing nil to options triggers error return (not representation)
+- Methods don't defensively check for nil (confidence that fields are always set)
+
+VERDICT: PASS

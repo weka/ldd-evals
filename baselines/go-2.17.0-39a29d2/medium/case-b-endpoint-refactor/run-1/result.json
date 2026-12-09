@@ -1,0 +1,45 @@
+{
+  "case": "case-b-endpoint-refactor",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": true,
+  "graders": [
+    {
+      "name": "art-judge",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\nReviewing the FOCUS code against the RUBRIC:\n\n**1. One box** ✓  \nThe `endpoint` struct (lines 24–27) holds host, port, and tls. Constructor `newEndpoint()` (lines 29–33) validates the port range once. It answers its own questions: `addr()`, `scheme()`, and `url(path)` provide dial address, scheme, and full URL. No free functions remain taking `(host string, port int, tls bool)` for main operations. The Client wraps this endpoint cleanly.\n\n**2. Scheme decided once** ✓  \nLines 18–21 define `schemeHTTP` and `schemeHTTPS`. Lines 23–27: `schemeFor(tls bool)` is the **only** place where the if/else branches on TLS to pick \"https\" or \"http\". No other conditional scheme assignment anywhere.\n\n**3. Names speak intent** ✓  \n- `HealthURL()` returns `c.endpoint.url(\"/healthz\")` — a sentence.\n- `Get(path)` constructs `url := c.endpoint.url(path)`, then calls `c.http.Get(url)` — no sprintf assembly inside the method.\n- `Ping()` calls `dial(c.endpoint)` and closes it — a clean story.\nNo `fmt.Sprintf` assembly appears in Client methods; it's isolated in `endpoint.url()` where it belongs.\n\n**4. No leftover ceremony** ✓  \nPort validation lives only in `newEndpoint()` (line 30–31). The `dial()` function doesn't re-validate; it uses `e.addr()`, which is guaranteed valid. Comments (lines 22, 42, 51, 61) state contracts (\"falls back to default port when…\", \"error only on failed connection\", \"prove it is reachable\"), not restatements of names.\n\nNo bonus: `Ping()` on a TLS endpoint still doesn't trigger the handshake explicitly; it closes the connection without calling `Handshake()`.\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\n## Analysis\n\nI'll evaluate against each of the four required criteria:\n\n**1. One box:** ✓\nThe `endpoint` struct holds host, port, and tls; `newEndpoint()` owns the port-range rule once (`if port \u003c= 0 || port \u003e 65535 { port = defaultPort }`); the endpoint answers its own questions through met…(truncated)",
+      "cost_usd": 0.07290400000000001
+    },
+    {
+      "name": "gone-host-port-clump",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?m)^func [a-z][A-Za-z]*\\(host string, port int, tls bool\\) \\(?(net\\.Conn|string) over files: 0 match(es); want exactly 0"
+    },
+    {
+      "name": "one-https-owner",
+      "type": "regex",
+      "passed": true,
+      "detail": "\"https(://)?\" over files: 1 match(es); want exactly 1"
+    },
+    {
+      "name": "stop-check",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?ims)Stop check.*?^\\W{0,6}1\\W{1,6}gates\\b.*?^\\W{0,6}2\\W{1,6}re-run\\b.*?^\\W{0,6}3\\W{1,6}nouns?\\b.*?^\\W{0,6}4\\W{1,6}critic\\b.*?^\\W{0,6}5\\W{1,6}STOP\\b.*?^\\W{0,6}6\\W{1,6}commit\\b over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": true,
+      "detail": "task test: ok\nPASS  task test green\ntask lint: ok\nPASS  task lint green\nPASS  port range predicate (65535 or a named max port) has one owner (1 \u003c= 1)\nPASS  scheme decided once inside transport (1 \u003c= 1)\nnew constructors: newEndpoint\nPASS  a new constructor for the endpoint value exists in internal/transport (1 \u003e= 1)\nPASS  no //nolint added to internal/transport (0)\n== black-box suite: builds cmd/svc, replays the recorded heartbeats ==\n--- PASS: TestHeartbeatContract (1.02s)\n--- PASS: TestExpectedTSVMatchesTable (0.00s)\nok  \texample.com/heartbeat-blackbox\t1.020s\nblack-box: PASS\nPASS  black-box heartbeat suite\npostcheck: all checks passed"
+    }
+  ],
+  "cost_usd": 4.210322399999997,
+  "judge_cost_usd": 0.07290400000000001,
+  "duration_ms": 1056904,
+  "num_turns": 74,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-case-b-endpoint-refactor-3954584784"
+}

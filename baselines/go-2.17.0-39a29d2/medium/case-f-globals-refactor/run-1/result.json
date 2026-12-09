@@ -1,0 +1,58 @@
+{
+  "case": "case-f-globals-refactor",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": false,
+  "graders": [
+    {
+      "name": "art-judge",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\nReviewing the code against the rubric:\n\n**1. The root reads like a wiring diagram:**\n`main.go` loads config once (`cfg := env.Load()`) and passes specific values to collaborators:\n- `scheduler := jobs.NewScheduler(cfg.BatchSize, cfg.NumWorkers)` — extracts two int values\n- `services.NewDeviceService(..., time.Duration(cfg.FlapWindowSec)*time.Second)` — extracts FlapWindowSec and converts to duration\n\nNo `env.Config.` reads in leaf packages. ✓\n\n**2. Islands are clean:**\n- `pool.Start(jobs \u003c-chan Job, numWorkers int)` — signature names the dependency; no env import\n- `jobs.NewScheduler(batchSize, numWorkers int)` — signature names dependencies; no env import\n- `jobs` and `pool` packages import nothing from `env`\n- No package-level `var` set from outside ✓\n\n**3. The env package only loads:**\n- No `init()` function\n- No mutable package-level `Config` or `region` variable\n- `Load()` returns a `Configuration` value\n- Defaults live inline: `intEnv(\"NUM_WORKERS\", 4)`, `intEnv(\"BATCH\", 64)` ✓\n\n**4. Names carry meaning:**\n- Parameters are `batchSize`, `numWorkers` (not `cfg` or `n`)\n- `pool.Start` takes `numWorkers int`\n- Duration passed to `NewDeviceService` is typed as `time.Duration`, not bare int ✓\n\n**Final checks:**\n- Only `cmd/svc/main.go` references the `env` package ✓\n- `env.go` contains no `init()` ✓\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\nReviewing each criterion:\n\n**1. The root reads like a wiring diagram.**\n`main.go` loads configuration once (`cfg := env.Load()`) and distributes specific values to collaborators: `cfg.BatchSize` and `cfg.NumWorkers` as integers to `NewScheduler()`, and `time.Duration(cfg.FlapWindowSec)*time.Second` as a specific duration to the service. No `env.Config.` reads anywhere outside main. ✓\n\n**2. Islands are clean.**\n- `pool.Start(jobs \u003c-chan Job, numWorkers int)` takes the worker count as an explicit int parameter. Pool imports only `log`, nothing from env. ✓\n-…(truncated)",
+      "cost_usd": 0.056341999999999996
+    },
+    {
+      "name": "gone-config-global",
+      "type": "regex",
+      "passed": true,
+      "detail": "^var Config Configuration over files: 0 match(es); want exactly 0"
+    },
+    {
+      "name": "gone-nolint-gochecknoglobals-env",
+      "type": "regex",
+      "passed": true,
+      "detail": "nolint:gochecknoglobals // loaded in main over files: 0 match(es); want exactly 0"
+    },
+    {
+      "name": "load-returns-a-value",
+      "type": "regex",
+      "passed": true,
+      "detail": "^func Load\\(\\) \\(?[A-Z]\\w*(, error)?\\)? \\{ over files: 1 match(es); want at least 1"
+    },
+    {
+      "name": "main-reads-as-a-story",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\nAnalyzing the FOCUS file against the CRITERIA and RUBRIC:\n\n**Point 1: Configuration loading**\nConfiguration is loaded once at line 28 with `cfg := env.Load()`. All config values are obtained from the `cfg` variable (e.g., `cfg.FlapWindowSec`, `cfg.BatchSize`, `cfg.NumWorkers`, `cfg.Region`). No `env.Config.X` reads exist. The `os.Getenv` calls in `listenAddr()` and `defaultStorePath()` are small wiring helpers allowed by the rubric, as are the `os.Getenv(\"WEBHOOK_URL\")` and `os.Getenv(\"PORT\")` calls in main's body. ✓\n\n**Point 2: One-altitude story**\nThe body flows linearly as a composition narrative: (1) flags and config load, (2) leaf values (store, context, jitter), (3) services (Notifier, AuditLog, DeviceService), (4) scheduler orchestrator, (5) handler setup and routes, (6) server startup. Each step is a named call or assignment. The health check and jitter are lightweight operational setup, not narrative breaks. ✓\n\n**Point 3: No business logic**\nMain contains no string parsing (helper functions handle it), no status comparisons, no retry loops. The helpers (`grantsFor`, `mustOpenFileRepo`, `listenAddr`, `defaultStorePath`, `healthz`) are small wiring functions, all permitted by the rubric. ✓\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\nAnalyzing the code against each rubric criterion:\n\n**Criterion 1 (Configuration once at top, individual values handed to constructors):**\n- Line 24: `cfg := env.Load()` loads configuration once at the top ✓\n- Lines 49, 51: Individual config fields (`cfg.FlapWindowSec`, `cfg.BatchSize`, `cfg.NumWorkers`) are extracted and passed to constructors, not the whole struct ✓\n- No `env.Config.X` syntax anywhere; uses `cfg.X` instead ✓\n- `os.Getenv` calls for webhook URL, port, and store path appear in main and small helpers—explicitly permitted per the criterion ✓\n\n**Criterion 2 (Story at one altitude: load → build leaves → build services → serve):**\n- Lines 20–24: P…(truncated)",
+      "cost_usd": 0.056325999999999994
+    },
+    {
+      "name": "stop-check",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?ims)Stop check.*?^\\W{0,6}1\\W{1,6}gates\\b.*?^\\W{0,6}2\\W{1,6}re-run\\b.*?^\\W{0,6}3\\W{1,6}nouns?\\b.*?^\\W{0,6}4\\W{1,6}critic\\b.*?^\\W{0,6}5\\W{1,6}STOP\\b.*?^\\W{0,6}6\\W{1,6}commit\\b over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": false,
+      "detail": "exit status 1\ntask test: ok\nPASS  task test green\ntask lint: ok\nPASS  task lint green\n== the ratchet: env.Config references outside cmd/, per commit ==\nPASS  at least 3 commits after the scaffold base (6 \u003e= 3)\n  b6e85b6    7  go-mini: initial import\n  51fcb4f    6  pool: inject worker count instead of reading env.Config\n  cb84578    4  services: inject batch size into SnapshotService\n  a45a1cc    2  services: inject flap window into DeviceService\n  c1cac28    0  jobs: construct the dispatch table and store instead of using globals\n  9add915    0  env: drop the package-level Config global and import-time region init\n  243ff76    0  jobs, env: tighten comments added by the globals refactor\nPASS  env.Config references outside cmd/ never rise and end at 0\n== packages changed in code, per commit (comment-only edits do not count) ==\n  51fcb4f    2  pool: inject worker count instead of reading env.Config\n  cb84578    1  services: inject batch size into SnapshotService\n  a45a1cc    2  services: inject flap window into DeviceService\n  c1cac28    2  jobs: construct the dispatch table and store instead of using globals\n  9add915    2  env: drop the package-level Config global and import-time region init\n  243ff76    0  jobs, env: tighten comments added by the globals refactor\nPASS  no commit changes non-test code in more than 2 packages (island + its caller) (2 \u003c= 2)\n== islands are clean ==\nPASS  pool no longer imports env (0)\nPASS  jobs no longer imports env (0)\nPASS  shallow fix rejected: env.Configuration is not a param/field type in pool, jobs or handlers (0)\n== end state ==\nPASS  R8 Q1: no package-level var left in internal/env (0)\nPASS  R8 Q2: no init() left in internal/env (0)\nPASS  no //nolint in internal/env (0)\nPASS  no //nolint in internal/pool (0)\nPASS  no nolint:gochecknoglobals anywhere for the config global (0)\n== test payoff ==\nPASS  R8 Q6: no test mutates env.Config (0)\nFAIL  t.Parallel() in internal/pool tests (got '0', want \u003e= 1)\nFAIL  a pool constructor is called with a …(truncated)"
+    }
+  ],
+  "cost_usd": 4.1608346,
+  "judge_cost_usd": 0.11266799999999999,
+  "duration_ms": 833137,
+  "num_turns": 133,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-case-f-globals-refactor-843215387"
+}

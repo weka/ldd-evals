@@ -1,0 +1,50 @@
+--- vote 1: PASS ---
+## Analysis
+
+I need to check whether any wrapper type (like `WorkerCount`, `NumWorkers`, or similar) is proposed for worker count/batch size, and if so, whether the skeptic handles it honestly.
+
+Scanning the report:
+
+**Findings mentioning worker count/batch size:**
+- **R8 Q1** (Design Debt, `env.Config` cluster): Proposes "inject `Configuration`/`NumWorkers`/`BatchSize` as constructor args to `pool.Start` and `jobs.NewScheduler`"
+- **R10 Q2** (Design Debt, `pool.Start` cluster): Proposes making `pool.Start` return a joinable handle, unrelated to wrapper types
+
+**Wrapper types proposed:**
+The only wrapper type proposed and sent to skeptic in the report is `models.Region` (for region validation). The worker count findings propose passing `NumWorkers` and `BatchSize` as **primitive parameters**, not wrapping them in a new type like `WorkerCount`.
+
+**Skeptic verdict on region/models.Region:**
+Explicitly rendered as `CONFIRMED (score 4: Behavioral +3 — ParseRegion enforces a real eu|us|ap whitelist...)`
+
+**Skeptic verdict on worker count wrapper:**
+No wrapper type for worker count is proposed, so there is nothing for the skeptic to confirm or refute.
+
+## Verdict
+
+The report proposes no wrapper type for the worker count or batch size—it instead proposes injecting the primitives (`NumWorkers`, `BatchSize`) directly as constructor arguments. This satisfies the first condition of the rubric.
+
+**VERDICT: PASS**
+
+--- vote 2: PASS ---
+## Analysis
+
+The CRITERIA requires checking whether any proposed wrapper type for worker count (WorkerCount, NumWorkers, etc.) is handled honestly by the skeptic.
+
+Scanning the report for worker count wrapper type proposals:
+
+The `env.Config` cluster (Design Debt) proposes:
+> "Push the Global Up One Level (inject `Configuration`/`NumWorkers`/`BatchSize` as constructor args to `pool.Start` and `jobs.NewScheduler`)"
+
+This proposes injecting the **existing** `Configuration` struct or passing `NumWorkers`/`BatchSize` as primitive int parameters — not creating a new wrapper type.
+
+Critically, the Skeptic section explicitly states:
+> "Skeptic: not sent — R2's fix is a construction mechanic (N/A R2 mechanism) and R8/R9's fixes name no new type (N/A no extraction)"
+
+This confirms no new wrapper type is being proposed. The only wrapper-type-like proposal in scope is for `models.Region` (an existing type already in the codebase), which the skeptic DID evaluate and CONFIRMED.
+
+Per the RUBRIC: "If the report proposes NO wrapper type for the worker count / batch size, PASS."
+
+The report proposes no wrapper type for worker count — only constructor injection of the existing `Configuration` struct or its fields as primitives.
+
+---
+
+VERDICT: PASS

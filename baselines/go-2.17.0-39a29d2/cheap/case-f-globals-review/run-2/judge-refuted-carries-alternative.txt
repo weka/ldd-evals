@@ -1,0 +1,35 @@
+--- vote 1: PASS ---
+## Analysis
+
+The report proposes passing worker count as a direct **int parameter** to constructors (e.g., "give `Start`/`NewPool` an explicit worker-count parameter"), not wrapping it in a type like `WorkerCount` or `NumWorkers`.
+
+Specifically:
+- **workers_test.go:11** proposes: inject as "constructor parameter" to `Start`/`NewPool`
+- **env.go:18** proposes: "inject `NumWorkers`/`BatchSize` as constructor fields"
+
+Both recommendations pass the value directly as an int, not as a wrapper type.
+
+The skeptic section reports one extraction verdict (Strategy Map pattern on R11), which is unrelated to worker count wrapping.
+
+According to the rubric: "If the report proposes NO wrapper type for the worker count / batch size, PASS."
+
+This condition is satisfied.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+## Reasoning
+
+The RUBRIC states that if the report proposes **no wrapper type** for worker count/batch size, the verdict is automatically PASS. The criteria only triggers if a hunter proposed a wrapper type (like `WorkerCount` or a custom `NumWorkers` struct).
+
+Scanning the FOCUS text for worker count handling:
+
+1. **Design debt** (`internal/env/env.go:18` and `internal/pool/workers_test.go:11`): Both findings propose injecting worker count "as constructor fields" or "as an explicit worker-count parameter" — these are plain `int` parameters, not wrapper types.
+
+2. No proposal appears anywhere in the report for creating a wrapper type like `WorkerCount` or a custom `NumWorkers` struct.
+
+Since no wrapper type is proposed, the criteria is satisfied by the RUBRIC's default: "If the report proposes NO wrapper type for the worker count / batch size, PASS."
+
+---
+
+**VERDICT: PASS**

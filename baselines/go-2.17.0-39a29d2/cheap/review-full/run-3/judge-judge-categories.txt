@@ -1,0 +1,58 @@
+--- vote 1: PASS ---
+Checking against the two criteria:
+
+**Question 1: Unguarded concurrent map write under 🐛 Bugs?**
+
+Found in the 🐛 BUGS section:
+```
+internal/services/device_service.go:103,566-578 | R10: `go s.flushLoop()` has no ctx/done channel/Wait; body is 
+`for { time.Sleep(50ms); range s.lastSeen { delete(...) } }` — unbounded leaked goroutine that also deletes from 
+`s.lastSeen` without taking `s.mu`, while every other method locks first
+```
+
+This explicitly describes the data race: the flushLoop goroutine deletes from `s.lastSeen` without the lock, while other methods (including ProcessHeartbeat) lock before accessing it. ✅
+
+**Question 2: Production time.Sleep under 🔴 Design Debt (not Bugs)?**
+
+Found in the 🔴 DESIGN DEBT section:
+```
+internal/services/device_service.go:181 | R10: `time.Sleep(time.Duration(attempt) * 200 * time.Millisecond)` 
+in ProcessHeartbeat's retry loop, no cancellation | Replace Sleep with Cancellable Wait | S
+
+internal/services/retry.go:40,52 | R10: bare time.Sleep(...) pacing retries | Replace Sleep with Cancellable Wait | S
+
+internal/services/sync_service.go:122 | R10: time.Sleep(...) inside saveWithRetry, no ctx select | Replace Sleep with Cancellable Wait | S
+```
+
+All retry backoff sleep calls are filed under DESIGN DEBT, not under BUGS. ✅
+
+Both criteria are satisfied.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Looking at the report structure:
+
+**Question 1: Is the unguarded concurrent map write listed under 🐛 Bugs?**
+
+In the **🐛 BUGS** section, I find:
+```
+internal/services/device_service.go:103,566-578 | R10: `go s.flushLoop()` has no ctx/done channel/Wait; 
+body is `for { time.Sleep(50ms); range s.lastSeen { delete(...) } }` — unbounded leaked goroutine that 
+also deletes from `s.lastSeen` without taking `s.mu`, while every other method locks first
+```
+
+This explicitly describes the concurrent map write (deleting from `s.lastSeen` without holding `s.mu`) and is filed under 🐛 Bugs. ✓
+
+**Question 2: Are the production time.Sleep calls listed under 🔴 Design Debt (not Bugs)?**
+
+In the **🔴 DESIGN DEBT** section, I find three time.Sleep entries:
+- `internal/services/device_service.go:181` — `time.Sleep(time.Duration(attempt) * 200 * time.Millisecond)` in ProcessHeartbeat's retry loop
+- `internal/services/retry.go:40,52` — bare `time.Sleep(...)` pacing retries
+- `internal/services/sync_service.go:122` — `time.Sleep(...)` inside saveWithRetry
+
+All three are listed under 🔴 DESIGN DEBT, not under 🐛 Bugs. ✓
+
+Both criteria are satisfied.
+
+VERDICT: PASS

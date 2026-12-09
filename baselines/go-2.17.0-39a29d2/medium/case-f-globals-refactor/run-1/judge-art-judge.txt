@@ -1,0 +1,52 @@
+--- vote 1: PASS ---
+Reviewing the code against the rubric:
+
+**1. The root reads like a wiring diagram:**
+`main.go` loads config once (`cfg := env.Load()`) and passes specific values to collaborators:
+- `scheduler := jobs.NewScheduler(cfg.BatchSize, cfg.NumWorkers)` — extracts two int values
+- `services.NewDeviceService(..., time.Duration(cfg.FlapWindowSec)*time.Second)` — extracts FlapWindowSec and converts to duration
+
+No `env.Config.` reads in leaf packages. ✓
+
+**2. Islands are clean:**
+- `pool.Start(jobs <-chan Job, numWorkers int)` — signature names the dependency; no env import
+- `jobs.NewScheduler(batchSize, numWorkers int)` — signature names dependencies; no env import
+- `jobs` and `pool` packages import nothing from `env`
+- No package-level `var` set from outside ✓
+
+**3. The env package only loads:**
+- No `init()` function
+- No mutable package-level `Config` or `region` variable
+- `Load()` returns a `Configuration` value
+- Defaults live inline: `intEnv("NUM_WORKERS", 4)`, `intEnv("BATCH", 64)` ✓
+
+**4. Names carry meaning:**
+- Parameters are `batchSize`, `numWorkers` (not `cfg` or `n`)
+- `pool.Start` takes `numWorkers int`
+- Duration passed to `NewDeviceService` is typed as `time.Duration`, not bare int ✓
+
+**Final checks:**
+- Only `cmd/svc/main.go` references the `env` package ✓
+- `env.go` contains no `init()` ✓
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Reviewing each criterion:
+
+**1. The root reads like a wiring diagram.**
+`main.go` loads configuration once (`cfg := env.Load()`) and distributes specific values to collaborators: `cfg.BatchSize` and `cfg.NumWorkers` as integers to `NewScheduler()`, and `time.Duration(cfg.FlapWindowSec)*time.Second` as a specific duration to the service. No `env.Config.` reads anywhere outside main. ✓
+
+**2. Islands are clean.**
+- `pool.Start(jobs <-chan Job, numWorkers int)` takes the worker count as an explicit int parameter. Pool imports only `log`, nothing from env. ✓
+- `jobs.NewScheduler(batchSize, numWorkers int)` takes both as explicit int parameters. Scheduler imports pool and repository, nothing from env. ✓
+
+**3. The env package only loads.**
+`env.Load()` returns a `Configuration` value. No `init()`. No package-level mutable `Config` or `region`. Defaults live inline: `intEnv("NUM_WORKERS", 4)`. ✓
+
+**4. Names carry the meaning.**
+Parameters are descriptive: `batchSize`, `numWorkers`, not bare `n` or generic `cfg`. The duration passed to the service is a computed value, not the whole config object. ✓
+
+**Outright fails:** No file outside `cmd/svc/main.go` references `env.Config`, and `env.go` has no `func init()`. ✓
+
+VERDICT: PASS

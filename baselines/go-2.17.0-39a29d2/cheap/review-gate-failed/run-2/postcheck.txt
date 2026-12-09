@@ -1,0 +1,12 @@
+info  gate with CHECK_REPO_BRAIN_FAULT: exit 2
+      check-repo-brain: internal scanner error — CHECK_REPO_BRAIN_FAULT is set (postcheck); treating the run as inconclusive
+PASS  CHECK_REPO_BRAIN_FAULT makes the plugin's gate fail (exit 2)
+info  gate without the variable: exit 1
+        [Q1] docs/retention.md — orphan: not reachable from docs/index.md — see docs/conventions.md
+        [Q2] docs/store.md:7 — backticked `store.Flush` does not resolve (store.Flush not declared or found in the repo) — see docs/conventions.md
+        [Q3] . — neither CLAUDE.md nor AGENTS.md references docs/index.md — see docs/conventions.md
+      check-repo-brain: 3 violation(s) — rules: <docroot>/conventions.md
+PASS  the gate finds the orphan doc ([Q1] docs/retention.md)
+PASS  the gate finds the unresolved symbol ([Q2] docs/store.md)
+PASS  the gate finds the unwired root ([Q3])
+postcheck: all checks passed
