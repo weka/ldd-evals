@@ -374,3 +374,32 @@ func TestRunner_ScaffoldBinIsFirstOnTheAgentPath(t *testing.T) {
 		t.Errorf("tool the agent ran (from stderr in Error) = %q, want the scaffold's .bin copy", res.Error)
 	}
 }
+
+func TestRunner_AgentGOBINIsATemporaryFolderOffTheHost(t *testing.T) {
+	// The fake claude installs a binary into GOBIN and names, on stderr, the folder.
+	fakeClaude(t, "#!/bin/bash\ntouch \"$GOBIN/probe-tool\" && echo \"gobin=$GOBIN\" >&2\n")
+	t.Setenv("GOBIN", t.TempDir())
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
+	_, after, ok := strings.Cut(res.Error, "gobin=")
+	if !ok {
+		t.Fatalf("agent env (from stderr in Error) = %q, want GOBIN set", res.Error)
+	}
+	gobin := strings.Fields(after)[0]
+	if gobin == os.Getenv("GOBIN") || !strings.Contains(filepath.Base(gobin), "ldd-eval-gobin-") {
+		t.Errorf("agent GOBIN = %q, want a per-run temporary folder, not the host's %q", gobin, os.Getenv("GOBIN"))
+	}
+	if _, err := os.Stat(gobin); !os.IsNotExist(err) {
+		t.Errorf("GOBIN %q after the run: stat err = %v, want it deleted", gobin, err)
+	}
+}
+
+func TestRunner_CaseEnvOverridesTheAgentGOBIN(t *testing.T) {
+	fakeClaude(t, "#!/bin/bash\necho \"gobin=$GOBIN\" >&2\n")
+	caseYAML := "schema_version: \"1.1\"\ncontext:\n  scaffold_script: ../scaffold/default.sh\ntier: cheap\nenv:\n  GOBIN: /case/bin\n"
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader, "case.yaml": caseYAML})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
+	if !strings.Contains(res.Error, "gobin=/case/bin") {
+		t.Errorf("agent env (from stderr in Error) = %q, want the case's GOBIN", res.Error)
+	}
+}
