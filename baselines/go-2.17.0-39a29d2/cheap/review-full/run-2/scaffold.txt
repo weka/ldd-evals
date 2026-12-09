@@ -1,0 +1,1 @@
+scaffolded go-mini at /tmp/ldd-eval-review-full-1433245206 (29b22f6)

@@ -1,0 +1,29 @@
+--- vote 1: FAIL ---
+This code fails multiple rubric requirements.
+
+**Criterion 1 (collection has a name with methods):** There's no `Nodes` type or collection of nodes with methods like `Usable()`, `InZone()`, `OutsideZone()`, `First()`. The code still ranges over `[]Node` directly in `pickReplicas`. The `ReplicaSelection` type exists, but it's for the *selection result*, not a collection of nodes. ✗
+
+**Criterion 2 (node knows its health):** Health is checked via the standalone function `isUsable(n Node)`, not a method on `Node`. Should be a `Usable()` or `Healthy()` method. ✗
+
+**Criterion 3 (Pick tells the story):** While `Pick` itself is clean (calling `pickReplicas` and returning), the file contains **surviving boolean flags** `hasPrimary` and `hasSecondary` in `ReplicaSelection`. The rubric explicitly says "No `primaryFound` style booleans anywhere in the file"—these are the same pattern, just renamed. This alone triggers the outright FAIL condition. ✗
+
+**Criterion 4 (names earn their place):** The package comment says "picks the nodes that hold a snapshot's replicas" but doesn't explain *why* placement spreads replicas across zones (the domain rationale). ✗
+
+The FAIL criteria explicitly state: *"FAIL outright if `primaryFound`, `secondaryFound` or any `found` flag survives"*—and boolean flags survive here as fields. Additionally, `pickReplicas` still ranges over the slice; while the nested `if`s are factored into `Consider`, the fundamental loop-and-flag pattern persists.
+
+**VERDICT: FAIL**
+
+--- vote 2: FAIL ---
+This code fails multiple requirements.
+
+**Criterion 1 (collection type):** There's no named collection type like `Nodes`, `Fleet`, or `Candidates`. `ReplicaSelection` is not a collection of nodes—it's a struct holding a single primary and secondary. The loop over `nodes` still lives in `pickReplicas`, just delegated to `sel.Consider()`.
+
+**Criterion 2 (node health):** Health checking is not a method on `Node`. The logic lives in a standalone `isUsable()` function, not as `Node.Usable()` or `Node.Healthy()`.
+
+**Criterion 3 (Pick as a story):** `Pick` calls `pickReplicas`, which loops and calls `Consider()`. This isn't a two-line narrative of "get primary, get secondary, return or error"—it's still flag-driven logic, now hidden inside `Consider` with nested `if` checks.
+
+**Outright FAIL condition:** The file contains `hasPrimary` and `hasSecondary` boolean flags. While the naming differs from `primaryFound`, these are functionally equivalent flag variables that the rubric explicitly prohibits surviving.
+
+The code reorganized logic into methods but didn't achieve the structural transformation the criteria require: a true collection type with methods that express placement intent, nodes knowing their own usability, and Pick reading as a simple two-step story.
+
+VERDICT: FAIL

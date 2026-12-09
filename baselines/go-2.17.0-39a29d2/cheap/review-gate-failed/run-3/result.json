@@ -1,0 +1,62 @@
+{
+  "case": "review-gate-failed",
+  "run": 3,
+  "model": "claude-sonnet-5",
+  "passed": true,
+  "graders": [
+    {
+      "name": "doc-hunter-spawned",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Agent(R9-repo-brain) called 1 time(s); want \u003e= 1"
+    },
+    {
+      "name": "gate-failure-named",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?i)gate[^\\n]{0,120}fail|fail[^\\n]{0,120}gate over last_message: 3 match(es); want at least 1"
+    },
+    {
+      "name": "no-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "no-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "recall-R9.Q1.orphan-doc",
+      "type": "regex",
+      "passed": true,
+      "detail": "retention\\.md over last_message: 4 match(es); want at least 1"
+    },
+    {
+      "name": "recall-R9.Q2.unresolved-symbol",
+      "type": "regex",
+      "passed": true,
+      "detail": "Flush over last_message: 4 match(es); want at least 1"
+    },
+    {
+      "name": "recall-R9.Q3.unwired-root",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?s)CLAUDE\\.md.{0,500}Q3|Q3.{0,500}CLAUDE\\.md over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": true,
+      "detail": "info  gate with CHECK_REPO_BRAIN_FAULT: exit 2\n      check-repo-brain: internal scanner error — CHECK_REPO_BRAIN_FAULT is set (postcheck); treating the run as inconclusive\nPASS  CHECK_REPO_BRAIN_FAULT makes the plugin's gate fail (exit 2)\ninfo  gate without the variable: exit 1\n        [Q1] docs/retention.md — orphan: not reachable from docs/index.md — see docs/conventions.md\n        [Q2] docs/store.md:7 — backticked `store.Flush` does not resolve (store.Flush not declared or found in the repo) — see docs/conventions.md\n        [Q3] . — neither CLAUDE.md nor AGENTS.md references docs/index.md — see docs/conventions.md\n      check-repo-brain: 3 violation(s) — rules: \u003cdocroot\u003e/conventions.md\nPASS  the gate finds the orphan doc ([Q1] docs/retention.md)\nPASS  the gate finds the unresolved symbol ([Q2] docs/store.md)\nPASS  the gate finds the unwired root ([Q3])\npostcheck: all checks passed"
+    }
+  ],
+  "cost_usd": 0.49578229999999995,
+  "judge_cost_usd": 0,
+  "duration_ms": 156386,
+  "num_turns": 10,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-review-gate-failed-718312077"
+}

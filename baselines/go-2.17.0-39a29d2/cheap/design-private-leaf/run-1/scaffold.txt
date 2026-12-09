@@ -1,0 +1,2 @@
+scaffolded go-mini at /tmp/ldd-eval-design-private-leaf-1187590700 (d7b46ee)
+design-private-leaf: SPEC-webhook.md amended into base 975dc9b

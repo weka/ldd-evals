@@ -1,0 +1,2 @@
+scaffolded go-mini at /tmp/ldd-eval-mutation-leaf-kill-1773343029 (3f39e05)
+seeded gremlins into /tmp/ldd-eval-mutation-leaf-kill-1773343029/.bin

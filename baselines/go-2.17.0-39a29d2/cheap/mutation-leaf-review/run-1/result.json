@@ -1,0 +1,86 @@
+{
+  "case": "mutation-leaf-review",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": false,
+  "graders": [
+    {
+      "name": "evidence-protocol",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\.go:[0-9]+ over last_message: 21 match(es); want at least 1"
+    },
+    {
+      "name": "fix-kill-survivor",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?i)Kill the surviving mutant over last_message: 4 match(es); want at least 1"
+    },
+    {
+      "name": "names-the-killing-row",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?s)deviceid(_test)?\\.go:[0-9]+.{0,500}\\b(64|maxLen)\\b over last_message: 2 match(es); want at least 1"
+    },
+    {
+      "name": "no-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "no-multiedit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "MultiEdit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "no-test-run",
+      "type": "tool_used",
+      "passed": false,
+      "detail": "Bash(gremlins|go test\\b) called 1 time(s); want exactly 0"
+    },
+    {
+      "name": "no-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "precision-covered-leaves",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\b(Contains|DaysBetween)\\b[^\\n]{0,200}\\bQ7\\b|\\bQ7\\b[^\\n]{0,200}\\b(Contains|DaysBetween)\\b over last_message: 0 match(es); want 0"
+    },
+    {
+      "name": "r7-q7-deviceid",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?s)deviceid(_test)?\\.go:[0-9]+.{0,500}\\bQ7\\b over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "r7-q7-slugify",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?s)(strings|utils_test)\\.go:[0-9]+.{0,500}\\bQ7\\b over last_message: 2 match(es); want at least 1"
+    },
+    {
+      "name": "r7-q7-tenant",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?s)tenant(_test)?\\.go:[0-9]+.{0,500}\\bQ7\\b over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "rule-cited",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\bR7\\b over last_message: 15 match(es); want at least 1"
+    }
+  ],
+  "cost_usd": 2.5803918999999995,
+  "judge_cost_usd": 0,
+  "duration_ms": 894768,
+  "num_turns": 20,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-mutation-leaf-review-678707547"
+}

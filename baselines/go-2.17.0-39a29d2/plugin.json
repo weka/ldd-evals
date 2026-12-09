@@ -1,0 +1,7 @@
+{
+  "lang": "go",
+  "plugin": "go-linter-driven-development",
+  "plugin_repo": "weka/linter-driven-development",
+  "plugin_version": "2.17.0",
+  "plugin_sha": "39a29d2"
+}

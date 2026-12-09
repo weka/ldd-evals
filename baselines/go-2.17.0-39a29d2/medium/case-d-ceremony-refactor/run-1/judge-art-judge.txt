@@ -1,0 +1,40 @@
+--- vote 1: PASS ---
+Looking at the four evaluation points from the RUBRIC:
+
+**Point 1: No new indirection**
+The code shows `Grants` as a simple struct with `perms` field, `Handler` as a simple struct with `store` field. There are no interfaces wrapping `Grants` or `Handler`, no string-wrapping types like `TraceID`, no options structs or builders. The `Permission` type is a named type for string constants, used consistently as domain vocabulary, not gratuitous wrapping. ✓
+
+**Point 2: Deletion allowed, growth not**
+`Grants` retains both `Has()` and `All()` methods—the domain vocabulary methods used by `requireWrite`. No new methods were added to `Grants` or `Handler`. The unreferenced `ReplicaCount` and `Name` are gone (dead-code removal). ✓
+
+**Point 3: Trace reason survives**
+In `internal/handlers/handler.go` at the `trace` method: `"// trace echoes the caller's trace id so a device's log lines and the request that produced them can be joined later."` This is the domain reason for echoing the header, still present in substance next to the `w.Header().Set("X-Trace", traceID)` line. ✓
+
+**Point 4: Names kept or sharpened**
+Surviving identifiers are unchanged: `Has`, `All`, `NewGrants`, `Routes`, `List`, `NewHandler`, `trace`, `Handler`, `requireWrite`—all carry their original meaning without added words. ✓
+
+The code stayed in its box. No wrapping layers, no new indirection, no renames for the sake of change. Domain logic is clean and direct.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Checking each criterion from the RUBRIC:
+
+**1. No new indirection:**
+Looking at `Grants` in `internal/models/grants.go`: The struct remains simple with private `perms` field, and the `All()` and `Has()` methods are unchanged domain vocabulary. No new interface, wrapper type, or options struct introduced. The `Handler` and related functions in `internal/handlers/handler.go` show no new indirection—just the original `Handler` struct, `NewHandler`, `List`, `trace`, and `Routes`. ✓
+
+**2. Deletion is allowed, growth is not:**
+In `grants.go`, the `ReplicaCount` and `Name` fields that the rubric identified as unreferenced are gone—this is dead-code removal. No new methods or fields were added to `Grants`. ✓
+
+**3. The trace reason survives:**
+In `handler.go`, the `trace` method still carries its explanatory comment:
+```go
+// trace echoes the caller's trace id so a device's log lines and the request
+// that produced them can be joined later.
+```
+This preserves the real reason (joining log lines to request) next to the `X-Trace` header write. ✓
+
+**4. Names kept or sharpened:**
+Surviving identifiers are unchanged: `Has`, `All`, `NewGrants`, `Routes`, `List`, `NewHandler` all retain their original meaning without added words like `HasPermission` or `GetAll`. ✓
+
+VERDICT: PASS

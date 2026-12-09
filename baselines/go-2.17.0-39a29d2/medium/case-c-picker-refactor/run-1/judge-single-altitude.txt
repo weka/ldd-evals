@@ -1,0 +1,32 @@
+--- vote 1: FAIL ---
+Looking at the orchestrating methods `Pick` and `pickReplicas`:
+
+**Pick method**: Clean. It calls `p.pickReplicas()`, handles the error guard clause, logs, and returns—all named calls and assignments at a single altitude. ✓
+
+**pickReplicas method**: This contains `for _, n := range nodes { sel.Consider(n) }`. This is a **loop over the node slice**, which the rubric explicitly forbids: "NO loop over the node slice" and "Loops...are not allowed in the orchestrator." 
+
+The rubric allows loops only "inside methods of a collection type" (like a `Nodes []Node` with query methods), not in orchestrator methods. Even though `Consider()` defers the actual field inspection, the orchestrator itself still ranges directly over `nodes`.
+
+The intent appears to be that this loop should be wrapped in a collection method (e.g., `sel.ConsiderAll(nodes)`) to maintain single-altitude orchestration code.
+
+VERDICT: FAIL
+
+--- vote 2: FAIL ---
+## Analysis
+
+Examining the two key methods:
+
+**`Pick` (lines 24-32):** Every statement is either an assignment from a named call (`p.pickReplicas`), a guard clause with return, or a named call (`p.logger.Printf`). Clean. ✓
+
+**`pickReplicas` (lines 34-39):** Contains `for _, n := range nodes`, a loop over the node slice.
+
+## Issue
+
+The RUBRIC explicitly states:
+> NO... loop over the node slice. Loops and field access are allowed inside methods of a collection type... they are not allowed in the orchestrator.
+
+The `pickReplicas` method is part of the orchestrating code (it's what `Pick` delegates to), and it violates this rule by looping over nodes directly. The loop should be abstracted into a method of the `ReplicaSelection` collection type (e.g., `ConsiderAll`), keeping the orchestrator free of iteration logic.
+
+The code does correctly abstract field comparisons and boolean flags into `ReplicaSelection`, but that doesn't satisfy the full requirement here.
+
+VERDICT: FAIL

@@ -1,0 +1,61 @@
+--- vote 1: PASS ---
+Examining the code against the rubric:
+
+**1. Absence has a name:**
+- `Find` returns `(Device, bool)` ✓ — the convincing line is the signature and `return Device{}, false`
+- Default sink is `DiscardSink()` (not nil) ✓ — `r := &Reporter{sink: DiscardSink(), clock: time.Now}`
+- `Record` has no nil check ✓ — just `r.sink.Write(ev.At(r.clock()))`
+- Clock defaulted in constructor, never re-defaulted ✓
+
+**2. Constructor owns invariants:**
+- `sink` and `clock` are unexported ✓
+- `NewReporter` takes functional options via `Option func(*Reporter)` ✓
+- No positional nils: `NewReporter(WithSink(NewSink(w)))` in wire.go ✓
+- Constructor validates: `WithSink` and `WithClock` reject nil values ✓
+
+**3. Methods read as sentences:**
+- `Record` is one clean line: stamp with clock, hand to sink ✓ — `r.sink.Write(ev.At(r.clock()))`
+- `Announce` uses comma-ok (`if d, ok := catalog.Find(name)`) not pointer nil checks ✓
+
+**4. Comments earn their place:**
+- No trivial comments like "Reporter is a reporter" ✓
+- No "forget this once → panic" warning ✓
+- Remaining comments state contracts: "WithSink sets the sink events are written to. The default is DiscardSink; a nil sink is rejected and reported by NewReporter's returned error." ✓
+
+No nil values escape: `Find` returns a bool pair, sink and clock fields are unexported, defaults live in the constructor.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+## Analysis
+
+Checking the RUBRIC's four pass conditions:
+
+**1. Absence has a name:** ✓
+- `Find(name string)` returns `(Device, bool)` — no nil pointer
+- Default sink: `DiscardSink()` returns a null-object wrapping `io.Discard`
+- Default clock: `time.Now` set in `NewReporter` constructor
+- `Record` has zero nil checks on sink or clock
+
+**2. Constructor owns invariants:** ✓
+- `sink` and `clock` are unexported fields
+- `NewReporter` initializes both: `r := &Reporter{sink: DiscardSink(), clock: time.Now}` before applying options
+- Functional options (`WithSink`, `WithClock`) validate inputs and return errors, never accept positional nils
+- `wire.go` calls `NewReporter(WithSink(NewSink(w)))` — named options, no positional nils
+
+**3. Methods read as sentences:** ✓
+- `Record(ev Event)`: one line `r.sink.Write(ev.At(r.clock()))` — stamp with clock, hand to sink
+- `Announce`: uses comma-ok `if d, ok := catalog.Find(name); ok` before `rep.Record(d.Event())`, no nil checks on pointers
+
+**4. Comments earn their place:** ✓
+- No "Reporter is a reporter" or vacuous comments present
+- Remaining comments state non-obvious contracts: defaults for `WithSink`/`WithClock`, that timestamp is set *by* Record (not caller), that write errors are silently dropped
+
+**Outright FAIL checks:** None triggered
+- No `r.sink == nil` or `r.clock == nil` checks in Record
+- `Find` doesn't return nil
+- No positional nil calls to NewReporter
+
+The three files each tell one story: *catalog.go* (immutable device registry with deterministic queries), *reporter.go* (construction-time defaults with no runtime guessing), *wire.go* (comma-ok patterns, no defensive nil checks).
+
+VERDICT: PASS

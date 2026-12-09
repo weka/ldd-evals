@@ -1,0 +1,45 @@
+--- vote 1: PASS ---
+Reviewing the FOCUS code against the RUBRIC:
+
+**1. One box** ✓  
+The `endpoint` struct (lines 24–27) holds host, port, and tls. Constructor `newEndpoint()` (lines 29–33) validates the port range once. It answers its own questions: `addr()`, `scheme()`, and `url(path)` provide dial address, scheme, and full URL. No free functions remain taking `(host string, port int, tls bool)` for main operations. The Client wraps this endpoint cleanly.
+
+**2. Scheme decided once** ✓  
+Lines 18–21 define `schemeHTTP` and `schemeHTTPS`. Lines 23–27: `schemeFor(tls bool)` is the **only** place where the if/else branches on TLS to pick "https" or "http". No other conditional scheme assignment anywhere.
+
+**3. Names speak intent** ✓  
+- `HealthURL()` returns `c.endpoint.url("/healthz")` — a sentence.
+- `Get(path)` constructs `url := c.endpoint.url(path)`, then calls `c.http.Get(url)` — no sprintf assembly inside the method.
+- `Ping()` calls `dial(c.endpoint)` and closes it — a clean story.
+No `fmt.Sprintf` assembly appears in Client methods; it's isolated in `endpoint.url()` where it belongs.
+
+**4. No leftover ceremony** ✓  
+Port validation lives only in `newEndpoint()` (line 30–31). The `dial()` function doesn't re-validate; it uses `e.addr()`, which is guaranteed valid. Comments (lines 22, 42, 51, 61) state contracts ("falls back to default port when…", "error only on failed connection", "prove it is reachable"), not restatements of names.
+
+No bonus: `Ping()` on a TLS endpoint still doesn't trigger the handshake explicitly; it closes the connection without calling `Handshake()`.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+## Analysis
+
+I'll evaluate against each of the four required criteria:
+
+**1. One box:** ✓
+The `endpoint` struct holds host, port, and tls; `newEndpoint()` owns the port-range rule once (`if port <= 0 || port > 65535 { port = defaultPort }`); the endpoint answers its own questions through methods: `scheme()`, `url(path)`, `addr()`, and the client wraps `HealthURL()` as a convenience delegating to `c.endpoint.url("/healthz")`. No free functions take raw (host, port, tls) parameters.
+
+**2. Scheme decided once:** ✓
+"http" and "https" appear together exactly once in `func schemeFor(tls bool) string { if tls { return schemeHTTPS } return schemeHTTP }`. No duplicate if-blocks elsewhere.
+
+**3. Names speak intent:** ✓
+- `Get`: `url := c.endpoint.url(path); resp, err := c.http.Get(url)` reads as a sentence.
+- `Ping`: `conn, err := dial(c.endpoint); conn.Close()` reads as a sentence (dial is called on the endpoint, not built inline).
+- `HealthURL`: `return c.endpoint.url("/healthz")` reads as a sentence.
+No `fmt.Sprintf("%s://%s:%d…")` assembly inside these method bodies (the sprintf is now encapsulated in `endpoint.url()` where it belongs).
+
+**4. No leftover ceremony:** ✓
+Port-range check appears only in `newEndpoint()`. The `dial()` free function takes an `endpoint`—no re-validation of a port that cannot be invalid. Comment on `endpoint` states the contract: "Once constructed through newEndpoint, its port is always in range 1-65535."
+
+**Bonus note:** Ping now performs the TLS handshake before closing (via `cryptotls.Client` in `dial()`), not silently skipped.
+
+VERDICT: PASS

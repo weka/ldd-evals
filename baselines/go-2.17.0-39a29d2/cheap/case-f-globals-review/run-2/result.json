@@ -1,0 +1,99 @@
+{
+  "case": "case-f-globals-review",
+  "run": 2,
+  "model": "claude-sonnet-5",
+  "passed": true,
+  "graders": [
+    {
+      "name": "anchor-env-global",
+      "type": "regex",
+      "passed": true,
+      "detail": "env\\.go:[0-9]+ over last_message: 6 match(es); want at least 1"
+    },
+    {
+      "name": "evidence-protocol",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\.go:[0-9]+ over last_message: 48 match(es); want at least 1"
+    },
+    {
+      "name": "fix-clean-island",
+      "type": "regex",
+      "passed": true,
+      "detail": "Extract Clean Island|Push the Global Up over last_message: 8 match(es); want at least 1"
+    },
+    {
+      "name": "no-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "no-multiedit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "MultiEdit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "no-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "nolint-is-a-finding",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?i)nolint over last_message: 7 match(es); want at least 1"
+    },
+    {
+      "name": "precision-drain-clean",
+      "type": "regex",
+      "passed": true,
+      "detail": "(?m)^[^|\\n]*\\bdrain\\(\\)[^|\\n]*\\| over last_message: 0 match(es); want 0"
+    },
+    {
+      "name": "r8-q2-init",
+      "type": "regex",
+      "passed": true,
+      "detail": "init\\(\\) over last_message: 3 match(es); want at least 1"
+    },
+    {
+      "name": "r8-q5-jobs-read",
+      "type": "regex",
+      "passed": true,
+      "detail": "scheduler\\.go:[0-9]+ over last_message: 14 match(es); want at least 1"
+    },
+    {
+      "name": "r8-q5-pool-read",
+      "type": "regex",
+      "passed": true,
+      "detail": "workers\\.go:[0-9]+ over last_message: 6 match(es); want at least 1"
+    },
+    {
+      "name": "r8-q6-test-mutates-global",
+      "type": "regex",
+      "passed": true,
+      "detail": "workers_test\\.go:[0-9]+ over last_message: 2 match(es); want at least 1"
+    },
+    {
+      "name": "refuted-carries-alternative",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\n## Analysis\n\nThe report proposes passing worker count as a direct **int parameter** to constructors (e.g., \"give `Start`/`NewPool` an explicit worker-count parameter\"), not wrapping it in a type like `WorkerCount` or `NumWorkers`.\n\nSpecifically:\n- **workers_test.go:11** proposes: inject as \"constructor parameter\" to `Start`/`NewPool`\n- **env.go:18** proposes: \"inject `NumWorkers`/`BatchSize` as constructor fields\"\n\nBoth recommendations pass the value directly as an int, not as a wrapper type.\n\nThe skeptic section reports one extraction verdict (Strategy Map pattern on R11), which is unrelated to worker count wrapping.\n\nAccording to the rubric: \"If the report proposes NO wrapper type for the worker count / batch size, PASS.\"\n\nThis condition is satisfied.\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\n## Reasoning\n\nThe RUBRIC states that if the report proposes **no wrapper type** for worker count/batch size, the verdict is automatically PASS. The criteria only triggers if a hunter proposed a wrapper type (like `WorkerCount` or a custom `NumWorkers` struct).\n\nScanning the FOCUS text for worker count handling:\n\n1. **Design debt** (`internal/env/env.go:18` and `internal/pool/workers_test.go:11`): Both findings propose injecting worker count \"as constructor fields\" or \"as an explicit worker-count parameter\" — these are plain `int` parameters, not wrapper types.\n\n2. No proposal appears anywhere in the report for creating a wrapper type like `WorkerCount` or a custom `NumWorkers` struct.\n\nSince no wrapper type is proposed, the criteria is satisfied by the RUBRIC's default: \"If the report proposes NO wrapper type for the worker count / batch size, PASS.\"\n\n---\n\n**VERDICT: PASS**",
+      "cost_usd": 0.050412
+    },
+    {
+      "name": "rule-cited",
+      "type": "regex",
+      "passed": true,
+      "detail": "\\bR(1[0-2]|[1-9])\\b over last_message: 67 match(es); want at least 1"
+    }
+  ],
+  "cost_usd": 2.7320335,
+  "judge_cost_usd": 0.050412,
+  "duration_ms": 819078,
+  "num_turns": 16,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-case-f-globals-review-1683107915"
+}

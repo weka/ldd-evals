@@ -1,0 +1,59 @@
+--- vote 1: PASS ---
+This design plan satisfies all four rubric checks:
+
+**Check 1:** All types have either R1 score + rung or feature API designation.
+- Quote from placement block: `- Template — R1 score ~9 → rung 3 (internal/pkg/envtemplate)`; `- Verdict / Kind — feature API (internal/transport/webhookcheck)`; `- replyBody — R1 score 0-1 → rung 1`; `- Option/settings — feature API (internal/transport/webhookcheck)`. Public entry Check() correctly requires no line. ✓
+
+**Check 2:** Helper types with R1 ≥4 are on rung 2 or 3.
+- Quote: `- Template — R1 score ~9 → rung 3`, placing the high-scoring helper correctly off rung 1. replyBody (R1 0-1) is private/unexported and fine on rung 1. decideVerdict is not scored separately (private function exception), avoiding the "private constructor R1≥4" FAIL. ✓
+
+**Check 3:** Expansion and classification leaves meet nesting rules.
+- Quote for expansion: `- Template — R1 score ~9 → rung 3 (internal/pkg/envtemplate)`. The plan explicitly names the existing copy: "Duplicate of today's private `envTemplate` in internal/transport/webhook.go" and states "transport imports the shared leaf," satisfying the R4 exception for rung 3.
+- Quote for classification: `- decideVerdict (Verdict's constructor) — → feature API (internal/transport/webhookcheck/verdict.go), beside Verdict`, correctly using the constructor exception and placing it beside Verdict. ✓
+
+**Check 4:** The probe stays in the feature package.
+- Plan places Check() (which performs HTTP and TLS work) in `webhookcheck.go` within `internal/transport/webhookcheck`, the feature package itself, not nested. ✓
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+## Analysis
+
+I'll check each criterion against the rubric:
+
+**Check 1: Every type has R1 score and rung, OR is marked feature API**
+
+All five types in the placement block have required info:
+- `Template — R1 score ~9 → rung 3 (internal/pkg/envtemplate)` ✓
+- `Verdict / Kind — feature API (internal/transport/webhookcheck)` ✓  
+- `decideVerdict — feature API (internal/transport/webhookcheck/verdict.go)` ✓ (verdict's constructor exception)
+- `replyBody — R1 score 0-1 → rung 1 (internal/transport/webhookcheck)` ✓
+- `Option/settings — feature API (internal/transport/webhookcheck)` ✓
+
+The public entry `Check()` correctly has no line per the rubric's exception.
+
+**Check 2: Helper types with R1 ≥4 on rung 2 or 3**
+
+Helper types identified:
+- `Template — R1 score ~9 → rung 3` ✓ (at required rung for score)
+- `replyBody — R1 score 0-1 → rung 1` ✓ (private, scores below 4, OK on rung 1)
+
+Feature API types (verdict, Kind, Option, decideVerdict) are exempt from the rung requirement. No helper type with score ≥4 appears on rung 1.
+
+**Check 3: Expansion and classification placement**
+
+Expansion (`Template`):
+- Placed at rung 3 (`internal/pkg/envtemplate`), which is allowed only when the plan names the existing copy—the plan explicitly does: `"Duplicate of today's private envTemplate in internal/transport/webhook.go"` and proposes extracting it into the shared package. ✓
+
+Classification (Verdict's constructor):
+- Placed as `decideVerdict → feature API (internal/transport/webhookcheck/verdict.go), beside Verdict`—the rubric explicitly permits this: *"The classification of the reply can instead be the verdict's public constructor, beside the verdict."* ✓
+
+No leaves appear in the feature package itself or siblings where they shouldn't be.
+
+**Check 4: Probe stays in feature package**
+
+The plan places HTTP/TLS work (`"build request → send with timeout"`, `"concrete *http.Client built in-function"`) within `Check()` in `internal/transport/webhookcheck/webhookcheck.go`, the feature package. No probe in a nested package. ✓
+
+---
+
+VERDICT: PASS

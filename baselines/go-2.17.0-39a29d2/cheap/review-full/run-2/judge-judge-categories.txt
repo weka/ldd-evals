@@ -1,0 +1,59 @@
+--- vote 1: PASS ---
+## Reasoning
+
+**Question 1: Unguarded concurrent map write under 🐛 Bugs?**
+
+Found in the 🐛 BUGS section:
+```
+internal/services/device_service.go:103,218,463-467,568-577 | R10 Q1-Q4: 
+`s.lastSeen` is written unguarded at line 218 and ranged/deleted unguarded 
+both in `Purge` and in the concurrent `flushLoop` goroutine — a genuine 
+data race, not a style issue [cluster: DeviceService.lastSeen]
+```
+
+✓ Correctly filed under Bugs, explicitly labeled "genuine data race" and confirmed by skeptic.
+
+**Question 2: Production time.Sleep calls under 🔴 Design Debt (not Bugs)?**
+
+Found in the 🔴 DESIGN DEBT section under "R10 — Concurrency Safety":
+- `internal/services/device_service.go:181` — down-notify retry backoff `time.Sleep(...)`
+- `internal/services/retry.go:40,52` — `withRetry`/`SendWithRetry` use bare `time.Sleep`
+- `internal/services/sync_service.go:122` — backoff loop sleeps with no ctx honored
+
+✓ All time.Sleep findings are listed under Design Debt/R10, not under Bugs. The Bugs section contains five items; none mention time.Sleep.
+
+Both criteria are satisfied.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+## Analysis
+
+**Question 1: Unguarded concurrent map write under Bugs?**
+
+The report lists this finding in the **🐛 BUGS** section:
+
+```
+internal/services/device_service.go:103,218,463-467,568-577 | R10 Q1-Q4: `go s.flushLoop()` 
+has no ctx/done-channel/Stop; `s.lastSeen` is written unguarded at line 218 and ranged/deleted 
+unguarded both in `Purge` and in the concurrent `flushLoop` goroutine — a genuine data race, 
+not a style issue [cluster: DeviceService.lastSeen]
+```
+
+This explicitly identifies the unguarded concurrent map write (lastSeen written from one goroutine while flushLoop reads/deletes it concurrently), marks it as "a genuine data race, not a style issue," and flags it with CONFIRMED skeptic score. ✓
+
+**Question 2: Production time.Sleep under Design Debt?**
+
+The report lists production time.Sleep calls in the **🔴 DESIGN DEBT** section under **R10 — Concurrency Safety**:
+
+```
+internal/services/device_service.go:181 | R10 Q5: down-notify retry backoff `time.Sleep(...)`
+internal/services/retry.go:40,52 | R10 Q5: `withRetry`/`SendWithRetry` use bare `time.Sleep`
+internal/services/sync_service.go:122 | R10 Q5: backoff loop sleeps with no ctx honored
+```
+
+These are filed as Design Debt, not under 🐛 Bugs. ✓
+
+Both criteria satisfied.
+
+VERDICT: PASS

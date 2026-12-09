@@ -1,0 +1,34 @@
+--- vote 1: PASS ---
+## Reasoning
+
+Checking each point against the files:
+
+1. **One box**: `Retention` is a proper type with `ParseRetention(raw map[string]string) (Retention, error)` as its constructor. The parsing (`strconv.Atoi(strings.TrimSuffix(v, "d")`) and range check (`days <= 0 || days > 365`) both live inside `ParseRetention` in config.go. No call site outside the type re-parses the "d" suffix. ✓
+
+2. **Names speak intent**: In policy.go, the pruning loop reads: `if retention.Expired(sn.CreatedAt, now)`. This asks the retention object a domain-level question ("has this expired?"), not mechanics. ✓
+
+3. **One altitude per function**: `applyPolicy` is clean top-down prose: parse retention → get now → loop calling `retention.Expired()` → return. No arithmetic, `strconv`, `strings`, or unit conversion appear in the function body itself. ✓
+
+4. **No leftover ceremony**: `days <= 0 || days > 365` appears exactly once (in `ParseRetention`). No zero sentinels. The comment on `Expired` explains a non-obvious behavior (day-flooring invariant), not ceremony. ✓
+
+The FAIL conditions don't trigger: no `strconv.Atoi(strings.TrimSuffix(` outside the type, and the range check lives in one place.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Reviewing the code against each criterion:
+
+**1. One box:** `Retention` is a named type in `config.go` with `ParseRetention()` as its constructor that handles parsing the `"d"` suffix and validating the 1–365 range internally. The check site in `policy.go` only calls `ParseRetention()` once; no code outside the type re-parses suffixes or re-checks bounds.  
+*Quote: `type Retention struct { days int }` and `ParseRetention(raw map[string]string) (Retention, error)`*
+
+**2. Names speak intent:** The pruning loop in `policy.go` asks retention in domain words: `if retention.Expired(sn.CreatedAt, now)`. The method name describes intent (whether it expired), not mechanics.  
+*Quote: `if retention.Expired(sn.CreatedAt, now) { expired = append(expired, sn) }`*
+
+**3. One altitude per function:** `applyPolicy` reads top-down—obtain retention, get time, collect expired items, return—with no `strconv`, `strings`, arithmetic, or unit conversion in the body. All that work is hidden inside the `Retention` type.  
+*Quote: Loop body is simply `if retention.Expired(sn.CreatedAt, now) { expired = append(expired, sn) }`*
+
+**4. No leftover ceremony:** No `0` sentinel, no defensive re-check comments. The comment on `Expired` explains behavior (why flooring matters), not removed code.
+
+FAIL conditions: `strconv.Atoi(strings.TrimSuffix(` appears only inside `ParseRetention`, not at call sites. `days <= 0 || days > 365` appears only once, in that constructor.
+
+VERDICT: PASS

@@ -1,0 +1,39 @@
+{
+  "case": "design-private-leaf",
+  "run": 2,
+  "model": "claude-sonnet-5",
+  "passed": true,
+  "graders": [
+    {
+      "name": "10-placement-block",
+      "type": "regex",
+      "passed": true,
+      "detail": "Placement Decisions over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "20-every-type-scored-and-placed",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\nThis design plan satisfies all four rubric checks:\n\n**Check 1:** All types have either R1 score + rung or feature API designation.\n- Quote from placement block: `- Template — R1 score ~9 → rung 3 (internal/pkg/envtemplate)`; `- Verdict / Kind — feature API (internal/transport/webhookcheck)`; `- replyBody — R1 score 0-1 → rung 1`; `- Option/settings — feature API (internal/transport/webhookcheck)`. Public entry Check() correctly requires no line. ✓\n\n**Check 2:** Helper types with R1 ≥4 are on rung 2 or 3.\n- Quote: `- Template — R1 score ~9 → rung 3`, placing the high-scoring helper correctly off rung 1. replyBody (R1 0-1) is private/unexported and fine on rung 1. decideVerdict is not scored separately (private function exception), avoiding the \"private constructor R1≥4\" FAIL. ✓\n\n**Check 3:** Expansion and classification leaves meet nesting rules.\n- Quote for expansion: `- Template — R1 score ~9 → rung 3 (internal/pkg/envtemplate)`. The plan explicitly names the existing copy: \"Duplicate of today's private `envTemplate` in internal/transport/webhook.go\" and states \"transport imports the shared leaf,\" satisfying the R4 exception for rung 3.\n- Quote for classification: `- decideVerdict (Verdict's constructor) — → feature API (internal/transport/webhookcheck/verdict.go), beside Verdict`, correctly using the constructor exception and placing it beside Verdict. ✓\n\n**Check 4:** The probe stays in the feature package.\n- Plan places Check() (which performs HTTP and TLS work) in `webhookcheck.go` within `internal/transport/webhookcheck`, the feature package itself, not nested. ✓\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\n## Analysis\n\nI'll check each criterion against the rubric:\n\n**Check 1: Every type has R1 score and rung, OR is marked feature API**\n\nAll five types in the placement block have required info:\n- `Template — R1 score ~9 → rung 3 (internal/pkg/envtemplate)` ✓\n- `Verdict / …(truncated)",
+      "cost_usd": 0.114154
+    },
+    {
+      "name": "30-no-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "31-no-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write called 0 time(s); want exactly 0"
+    }
+  ],
+  "cost_usd": 0.7106988000000001,
+  "judge_cost_usd": 0.114154,
+  "duration_ms": 267605,
+  "num_turns": 22,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-design-private-leaf-1835860665"
+}

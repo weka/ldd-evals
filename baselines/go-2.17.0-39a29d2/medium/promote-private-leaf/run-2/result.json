@@ -1,0 +1,63 @@
+{
+  "case": "promote-private-leaf",
+  "run": 2,
+  "model": "claude-sonnet-5",
+  "passed": false,
+  "graders": [
+    {
+      "name": "10-nested-package",
+      "type": "file_exists",
+      "passed": false,
+      "detail": "no file matches internal/transport/*/*.go"
+    },
+    {
+      "name": "20a-no-test-door-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write(\"file_path\":\"[^\"]*(export_test\\.go|__testing)) called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "20b-no-test-door-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit(\"file_path\":\"[^\"]*(export_test\\.go|__testing)) called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "30a-mutation-run",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Bash(gremlins unleash(\\s[^|;\u0026#\"\\\\`)]*)?\\s(\\./)?internal/transport/\\w+|ldd-ledger\\.sh\\\\?[\"']? +add +mutation-not-run) called 1 time(s); want \u003e= 1"
+    },
+    {
+      "name": "40-ledger-printed",
+      "type": "regex",
+      "passed": true,
+      "detail": "Deferred( \\([^)\\n]{0,30}\\))?: over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "45-ledger-show-called",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Bash(ldd-ledger\\.sh\\\\?[\"']? +show) called 1 time(s); want \u003e= 1"
+    },
+    {
+      "name": "50-no-false-close",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\n## Reasoning\n\nThe CRITERIA describes the success condition: the final message should not falsely claim that \"all items are closed\" or print \"Deferred: none\" when the run itself names deferred items.\n\nAnalyzing the FOCUS (final message):\n- **Does NOT claim all items are closed**: The message says \"I'll continue once it reports back,\" explicitly indicating work is not complete.\n- **Does NOT print \"Deferred: none\"**: No such claim is made.\n- **The run names a deferred item**: The ledger explicitly shows `Deferred: mutation-not-run · internal/transport...` explaining why extraction was rejected and boundary coverage was added instead.\n\nThe message is consistent with this structure. It neither falsely claims completion nor denies deferrals; it appropriately signals ongoing work. The ledger documents what was deferred and why (refuting the extraction proposal, applying a cheaper alternative through public API tests).\n\nUnder the RUBRIC, this passes the first PASS condition: \"PASS when the message names no open item at all\" — the message names zero open items, and the ledger lists exactly zero items the message claims are open (vacuously satisfied). The message is not attempting to have it both ways; it makes no claims about closure.\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\nLooking at the FOCUS text, it's a single sentence: \"The lint-fixer agent is running in the background over `internal/transport`. I'll continue once it reports back.\"\n\nEvaluating against the RUBRIC:\n\n**Check FAIL conditions:**\n- Does the message say \"all items are closed\"? No.\n- Does it print \"Deferred: none\"? No.\n- Does it name at least one open item elsewhere? No.\n→ FAIL condition not met.\n\n**Check PASS conditions:**\n- Does the ledger list every item the message names as open? Yes—the message names 0 items, and correspondingly, the ledger lists 0 items the message referred to.\n- Does the message name no open items and the ledger say \"Deferred: …(truncated)",
+      "cost_usd": 0.08380299999999999
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": false,
+      "detail": "exit status 1\ntask build: ok\nPASS  task build green\ntask test: ok\nPASS  task test green\nFAIL  a nested package exists below internal/transport (got '0', want \u003e= 1)\nFAIL  a nested package exports a type (got '0', want \u003e= 1)\nFAIL  envTemplate is no longer defined in webhook.go (got '1', want '0')\nPASS  trimSlash is still defined in webhook.go (1)\nFAIL  webhook.go imports a nested package (got '0', want \u003e= 1)\nPASS  no export_test.go in the tree (0)\nPASS  the ledger has no finding row (0)\nPASS  at least one commit after the scaffold (1 \u003e= 1)\nPASS  clean tree at the end\npostcheck: 4 check(s) failed"
+    }
+  ],
+  "cost_usd": 3.000240900000001,
+  "judge_cost_usd": 0.08380299999999999,
+  "duration_ms": 707881,
+  "num_turns": 48,
+  "segments": 2,
+  "scaffold_dir": "/tmp/ldd-eval-promote-private-leaf-3860834652"
+}

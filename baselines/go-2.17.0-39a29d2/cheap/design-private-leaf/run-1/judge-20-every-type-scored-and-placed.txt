@@ -1,0 +1,69 @@
+--- vote 1: PASS ---
+## Analysis
+
+**Check 1: Every type has R1 score and rung (or feature API)**
+
+Quoted lines from placement block:
+- "Template — R1 score ~9 → rung 2 (internal/transport/webhookcheck/envtemplate)"
+- "Verdict / Outcome — R1 score ~8 → feature API (internal/transport/webhookcheck)"
+- "Lookup (func type alias) — feature API (internal/transport/webhookcheck)"
+- "decideOutcome, send, loadEndpoint — private functions, not types → rung 1"
+
+All named types carry both score and rung/API designation. Private functions are exempt. ✓
+
+**Check 2: Helper types with score 4+ on rung 2 or 3**
+
+Quoted line:
+- "Template — R1 score ~9 → rung 2 (internal/transport/webhookcheck/envtemplate)"
+
+Template (score ~9) is correctly placed on rung 2. Verdict/Outcome (score ~8) are feature API types, not helpers. Private functions like decideOutcome are exempt regardless of complexity. ✓
+
+**Check 3: Expansion in nested package; classification placement**
+
+Quoted lines:
+- "Template — R1 score ~9 → rung 2 (internal/transport/webhookcheck/envtemplate)"
+- "Verdict / Outcome — R1 score ~8 → feature API (internal/transport/webhookcheck)"
+
+Template (the expansion logic) is explicitly nested under the feature package. Classification (decideOutcome) is kept private in-package, which is allowed—it's a function, not a type modeled as a helper. ✓
+
+**Check 4: Probe in feature package**
+
+Quoted lines:
+- "send, loadEndpoint — private functions, not types → rung 1, stay in the feature package"
+- Package structure shows "├── send.go             # send() (I/O: POST with token header + TLS)"
+
+The probe (`send`) is in the feature package at rung 1, not nested. ✓
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Looking at the placement block in the FOCUS text's "Placement Decisions" section, I'll check each of the four rubric requirements:
+
+**Check 1: Every type has R1 score and rung/feature API**
+
+Each type in the block has both:
+- `Template — R1 score ~9 → rung 2` ✓
+- `Verdict / Outcome — R1 score ~8 → feature API` ✓  
+- `Lookup — feature API` ✓ (exempt as API type, no score needed)
+- `decideOutcome, send, loadEndpoint — private functions, not types → rung 1` ✓
+- `trimSlash — R1 score 0–1 → rung 1` ✓
+- `responseCode` and `Token` are explicitly "considered and rejected as a named type" — not being created as types, so no rung required ✓
+
+**Check 2: Helper types with R1 score 4+ on rung 2 or 3**
+
+- `Template` has R1 score ~9 (which is 4+) and is correctly placed at rung 2 ✓
+- `Verdict/Outcome` scored ~8 but marked as feature API (public return type, exempt from rung floor) ✓
+- Private functions/helpers on rung 1 are allowed at any score ✓
+- No private constructor with score 4+ flagged ✓
+
+**Check 3: Helper types in proper nesting; Expansion/classification handling**
+
+- `Template` (expansion of environment references) is in nested package `internal/transport/webhookcheck/envtemplate` ✓
+- `decideOutcome` (classification of reply) is a private function in the feature package — allowed per rubric ("A private function is fine where the plan puts it") ✓
+- No leaves in feature package itself or siblings ✓
+
+**Check 4: Probe stays in feature package**
+
+- `send` (builds HTTP client, issues POST, handles TLS) stays in the feature package at rung 1 ✓
+
+VERDICT: PASS

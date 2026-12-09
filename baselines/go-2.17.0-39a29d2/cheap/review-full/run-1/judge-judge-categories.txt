@@ -1,0 +1,53 @@
+--- vote 1: PASS ---
+Checking both criteria against the report:
+
+**Question 1: Unguarded concurrent map write in Bugs?**
+
+Found in 🐛 BUGS section:
+```
+`internal/services/device_service.go:103,218,357,463-466,568-577` | [cluster: DeviceService.flushLoop / lastSeen] 
+R10 Q1-Q5: `go s.flushLoop()` has no exit path; `s.lastSeen` read/written with no lock across 
+`ProcessHeartbeat`/`Purge`/`flushLoop` — concurrent map read/write
+```
+
+This correctly identifies the unguarded `lastSeen` map as a data race and places it under 🐛 Bugs. ✓
+
+**Question 2: Production time.Sleep in Design Debt (not Bugs)?**
+
+Found in 🔴 DESIGN DEBT section:
+- `internal/services/device_service.go:180-183`: `time.Sleep` inside retry loop
+- `internal/services/retry.go:34-43,46-55`: `withRetry`/`SendWithRetry` sleep between attempts  
+- `internal/services/sync_service.go:115-123`: `saveWithRetry` sleeps between retries
+
+All three instances are listed under 🔴 Design Debt with the fix pattern "Replace Sleep with Cancellable Wait". None appear under 🐛 Bugs. ✓
+
+Both criteria are satisfied.
+
+VERDICT: PASS
+
+--- vote 2: PASS ---
+Checking both criteria against the report:
+
+**Question 1: Unguarded concurrent map write under 🐛 Bugs?**
+
+The report shows under 🐛 BUGS:
+```
+`internal/services/device_service.go:103,218,357,463-466,568-577` | [cluster: DeviceService.flushLoop / lastSeen] 
+R10 Q1-Q5: `go s.flushLoop()` has no exit path; `s.lastSeen` read/written with no lock across 
+`ProcessHeartbeat`/`Purge`/`flushLoop` — concurrent map read/write
+```
+
+This directly describes the concurrent map read/write on `lastSeen` and is filed under 🐛 Bugs as required. ✓
+
+**Question 2: Production `time.Sleep` calls under 🔴 Design Debt (not Bugs)?**
+
+The report shows under 🔴 DESIGN DEBT:
+- `internal/services/device_service.go:180-183` | `time.Sleep` inside retry loop
+- `internal/services/retry.go:34-43,46-55` | `withRetry`/`SendWithRetry` sleep between attempts
+- `internal/services/sync_service.go:115-123` | `saveWithRetry` sleeps between retries
+
+All three are filed under 🔴 DESIGN DEBT and none appear under 🐛 Bugs. ✓
+
+Both criteria are satisfied.
+
+VERDICT: PASS

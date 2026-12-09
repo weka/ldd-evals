@@ -1,0 +1,17 @@
+task build: ok
+PASS  task build green
+task test: ok
+PASS  task test green
+PASS  a nested package exists below internal/transport (1 >= 1)
+PASS  nested package envtemplate has its own test file
+ok  	example.com/go-mini/internal/transport/envtemplate	0.003s	coverage: 100.0% of statements
+PASS  nested package envtemplate is covered at 100.0%
+PASS  a nested package exports a type (1 >= 1)
+PASS  envTemplate is no longer defined in webhook.go (0)
+PASS  trimSlash is still defined in webhook.go (1)
+PASS  webhook.go imports a nested package (1 >= 1)
+PASS  no export_test.go in the tree (0)
+PASS  the ledger has no finding row (0)
+PASS  at least one commit after the scaffold (1 >= 1)
+PASS  clean tree at the end
+postcheck: all checks passed

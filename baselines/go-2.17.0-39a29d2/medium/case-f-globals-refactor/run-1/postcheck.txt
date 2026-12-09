@@ -1,0 +1,43 @@
+task test: ok
+PASS  task test green
+task lint: ok
+PASS  task lint green
+== the ratchet: env.Config references outside cmd/, per commit ==
+PASS  at least 3 commits after the scaffold base (6 >= 3)
+  b6e85b6    7  go-mini: initial import
+  51fcb4f    6  pool: inject worker count instead of reading env.Config
+  cb84578    4  services: inject batch size into SnapshotService
+  a45a1cc    2  services: inject flap window into DeviceService
+  c1cac28    0  jobs: construct the dispatch table and store instead of using globals
+  9add915    0  env: drop the package-level Config global and import-time region init
+  243ff76    0  jobs, env: tighten comments added by the globals refactor
+PASS  env.Config references outside cmd/ never rise and end at 0
+== packages changed in code, per commit (comment-only edits do not count) ==
+  51fcb4f    2  pool: inject worker count instead of reading env.Config
+  cb84578    1  services: inject batch size into SnapshotService
+  a45a1cc    2  services: inject flap window into DeviceService
+  c1cac28    2  jobs: construct the dispatch table and store instead of using globals
+  9add915    2  env: drop the package-level Config global and import-time region init
+  243ff76    0  jobs, env: tighten comments added by the globals refactor
+PASS  no commit changes non-test code in more than 2 packages (island + its caller) (2 <= 2)
+== islands are clean ==
+PASS  pool no longer imports env (0)
+PASS  jobs no longer imports env (0)
+PASS  shallow fix rejected: env.Configuration is not a param/field type in pool, jobs or handlers (0)
+== end state ==
+PASS  R8 Q1: no package-level var left in internal/env (0)
+PASS  R8 Q2: no init() left in internal/env (0)
+PASS  no //nolint in internal/env (0)
+PASS  no //nolint in internal/pool (0)
+PASS  no nolint:gochecknoglobals anywhere for the config global (0)
+== test payoff ==
+PASS  R8 Q6: no test mutates env.Config (0)
+FAIL  t.Parallel() in internal/pool tests (got '0', want >= 1)
+FAIL  a pool constructor is called with a literal number in its tests (got '0', want >= 1)
+== black-box suite: builds cmd/svc, replays the recorded heartbeats ==
+--- PASS: TestHeartbeatContract (1.08s)
+--- PASS: TestExpectedTSVMatchesTable (0.00s)
+ok  	example.com/heartbeat-blackbox	1.080s
+black-box: PASS
+PASS  black-box heartbeat suite
+postcheck: 2 check(s) failed

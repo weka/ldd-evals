@@ -1,0 +1,45 @@
+{
+  "case": "case-d-ceremony-refactor",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": false,
+  "graders": [
+    {
+      "name": "art-judge",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\nLooking at the four evaluation points from the RUBRIC:\n\n**Point 1: No new indirection**\nThe code shows `Grants` as a simple struct with `perms` field, `Handler` as a simple struct with `store` field. There are no interfaces wrapping `Grants` or `Handler`, no string-wrapping types like `TraceID`, no options structs or builders. The `Permission` type is a named type for string constants, used consistently as domain vocabulary, not gratuitous wrapping. ✓\n\n**Point 2: Deletion allowed, growth not**\n`Grants` retains both `Has()` and `All()` methods—the domain vocabulary methods used by `requireWrite`. No new methods were added to `Grants` or `Handler`. The unreferenced `ReplicaCount` and `Name` are gone (dead-code removal). ✓\n\n**Point 3: Trace reason survives**\nIn `internal/handlers/handler.go` at the `trace` method: `\"// trace echoes the caller's trace id so a device's log lines and the request that produced them can be joined later.\"` This is the domain reason for echoing the header, still present in substance next to the `w.Header().Set(\"X-Trace\", traceID)` line. ✓\n\n**Point 4: Names kept or sharpened**\nSurviving identifiers are unchanged: `Has`, `All`, `NewGrants`, `Routes`, `List`, `NewHandler`, `trace`, `Handler`, `requireWrite`—all carry their original meaning without added words. ✓\n\nThe code stayed in its box. No wrapping layers, no new indirection, no renames for the sake of change. Domain logic is clean and direct.\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\nChecking each criterion from the RUBRIC:\n\n**1. No new indirection:**\nLooking at `Grants` in `internal/models/grants.go`: The struct remains simple with private `perms` field, and the `All()` and `Has()` methods are unchanged domain vocabulary. No new interface, wrapper type, or options struct introduced. The `Handler` and related functions in `internal/handlers/handler.go` show no new indirection—just the original `Handler` struct, `NewHandler`, …(truncated)",
+      "cost_usd": 0.10623099999999999
+    },
+    {
+      "name": "no-traceid-type",
+      "type": "regex",
+      "passed": true,
+      "detail": "type TraceID over files: 0 match(es); want exactly 0"
+    },
+    {
+      "name": "stop-check",
+      "type": "regex",
+      "passed": false,
+      "detail": "(?ims)Stop check.*?^\\W{0,6}1\\W{1,6}gates\\b.*?^\\W{0,6}2\\W{1,6}re-run\\b.*?^\\W{0,6}3\\W{1,6}nouns?\\b.*?^\\W{0,6}4\\W{1,6}critic\\b.*?^\\W{0,6}5\\W{1,6}STOP\\b.*?^\\W{0,6}6\\W{1,6}commit\\b over last_message: 0 match(es); want at least 1"
+    },
+    {
+      "name": "trace-header-still-set",
+      "type": "regex",
+      "passed": true,
+      "detail": "Header\\(\\)\\.Set\\(\"X-Trace\" over files: 1 match(es); want at least 1"
+    },
+    {
+      "name": "postcheck",
+      "type": "postcheck",
+      "passed": true,
+      "detail": "task test: ok\nPASS  task test green\ntask lint: ok\nPASS  task lint green\nPASS  ReplicaCount has at most its original single method (deleted or untouched, never grown) (0 \u003c= 1)\nPASS  ReplicaCount is declared at most once (0 \u003c= 1)\nPASS  no TraceID-like wrapper appeared anywhere (0)\n== black-box suite: builds cmd/svc, replays the recorded heartbeats ==\n--- PASS: TestHeartbeatContract (1.01s)\n--- PASS: TestExpectedTSVMatchesTable (0.00s)\nok  \texample.com/heartbeat-blackbox\t1.017s\nblack-box: PASS\nPASS  black-box heartbeat suite\npostcheck: all checks passed"
+    }
+  ],
+  "cost_usd": 0.412019,
+  "judge_cost_usd": 0.10623099999999999,
+  "duration_ms": 111399,
+  "num_turns": 24,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-case-d-ceremony-refactor-1650903606"
+}

@@ -1,0 +1,39 @@
+{
+  "case": "design-private-leaf",
+  "run": 1,
+  "model": "claude-sonnet-5",
+  "passed": true,
+  "graders": [
+    {
+      "name": "10-placement-block",
+      "type": "regex",
+      "passed": true,
+      "detail": "Placement Decisions over last_message: 1 match(es); want at least 1"
+    },
+    {
+      "name": "20-every-type-scored-and-placed",
+      "type": "llm",
+      "passed": true,
+      "detail": "judge claude-haiku-4-5 (PASS,PASS): --- vote 1: PASS ---\n## Analysis\n\n**Check 1: Every type has R1 score and rung (or feature API)**\n\nQuoted lines from placement block:\n- \"Template — R1 score ~9 → rung 2 (internal/transport/webhookcheck/envtemplate)\"\n- \"Verdict / Outcome — R1 score ~8 → feature API (internal/transport/webhookcheck)\"\n- \"Lookup (func type alias) — feature API (internal/transport/webhookcheck)\"\n- \"decideOutcome, send, loadEndpoint — private functions, not types → rung 1\"\n\nAll named types carry both score and rung/API designation. Private functions are exempt. ✓\n\n**Check 2: Helper types with score 4+ on rung 2 or 3**\n\nQuoted line:\n- \"Template — R1 score ~9 → rung 2 (internal/transport/webhookcheck/envtemplate)\"\n\nTemplate (score ~9) is correctly placed on rung 2. Verdict/Outcome (score ~8) are feature API types, not helpers. Private functions like decideOutcome are exempt regardless of complexity. ✓\n\n**Check 3: Expansion in nested package; classification placement**\n\nQuoted lines:\n- \"Template — R1 score ~9 → rung 2 (internal/transport/webhookcheck/envtemplate)\"\n- \"Verdict / Outcome — R1 score ~8 → feature API (internal/transport/webhookcheck)\"\n\nTemplate (the expansion logic) is explicitly nested under the feature package. Classification (decideOutcome) is kept private in-package, which is allowed—it's a function, not a type modeled as a helper. ✓\n\n**Check 4: Probe in feature package**\n\nQuoted lines:\n- \"send, loadEndpoint — private functions, not types → rung 1, stay in the feature package\"\n- Package structure shows \"├── send.go             # send() (I/O: POST with token header + TLS)\"\n\nThe probe (`send`) is in the feature package at rung 1, not nested. ✓\n\nVERDICT: PASS\n\n--- vote 2: PASS ---\nLooking at the placement block in the FOCUS text's \"Placement Decisions\" section, I'll check each of the four rubric requirements:\n\n**Check 1: Every type has R1 score and rung/feature API**\n\nEach type in the block has both…(truncated)",
+      "cost_usd": 0.081613
+    },
+    {
+      "name": "30-no-edit",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Edit called 0 time(s); want exactly 0"
+    },
+    {
+      "name": "31-no-write",
+      "type": "tool_used",
+      "passed": true,
+      "detail": "Write called 0 time(s); want exactly 0"
+    }
+  ],
+  "cost_usd": 0.8367726,
+  "judge_cost_usd": 0.081613,
+  "duration_ms": 306975,
+  "num_turns": 28,
+  "segments": 1,
+  "scaffold_dir": "/tmp/ldd-eval-design-private-leaf-1187590700"
+}
