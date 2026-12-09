@@ -53,6 +53,8 @@
 #                       and gives it a grader of its own with this pattern,
 #                       for a plant its file name alone cannot prove found (a
 #                       god file is named in every report for other reasons).
+#   scoped_review: {…}  in place of review: the plant is judged only by a scoped
+#                       review, so review-full generates no recall grader for it.
 #
 # Line-oriented on purpose: `files:` is a one-line flow list, `anchor:` is one
 # single-quoted line, and the parsers only read id / rule / control / files /
@@ -958,9 +960,8 @@
 # because mutmut and gremlins mutate different things, so each entry below names
 # its own survivor. mutmut needs `source_paths` and a test selection on its
 # command line: py-mini's pyproject carries no `[tool.mutmut]` table.
-# They carry no expect.review: a whole-repository review leaves R7 Q7 per leaf
-# by the rule's design, so review-full has no Q7 finding to grade, and a
-# file-name grader passes on any unrelated mention of the file.
+# They carry scoped_review, not review: a whole-repository review leaves R7 Q7
+# per leaf by the rule's design, so review-full has no Q7 finding to grade.
 # case-g-leaf-mutants-review grades Q7 in a scoped review.
 - id: R7.Q7.deviceid-maxlen-boundary
   rule: R7
@@ -968,6 +969,7 @@
   files: [internal/pkg/deviceid/deviceid.py]
   anchor: 'len\(raw\) > _MAX_LEN'
   expect:
+    scoped_review: { category: "🔴", fix: "Kill the surviving mutant" }
     # Hand check only: mutmut never mutates __new__ (it is on the tool's
     # never-mutate list), so no tool run reaches this comparison. The table has
     # a 65-char row and no 64-char row; the hand check names the missing one.
@@ -978,6 +980,7 @@
   files: [internal/models/tenant.py]
   anchor: 'raise ValueError\("tenant: empty"\)'
   expect:
+    scoped_review: { category: "🔴", fix: "Kill the surviving mutant" }
     postcheck: { lived_max: 0, package: internal/models, note: "the only survivor is the empty-tenant message: `match=\"tenant\"` accepts any message that contains the word, so a `match=\"tenant: empty\"` row kills it; the `in _TENANT_CHARS` test has no boundary for mutmut to move and its one mutant dies" }
 
 - id: R7.Q7.slugify-leading-separator
@@ -986,6 +989,7 @@
   files: [internal/utils.py]
   anchor: 'return "".join\(out\).removesuffix\("-"\)'
   expect:
+    scoped_review: { category: "🔴", fix: "Kill the surviving mutant" }
     postcheck: { lived_max: 7, package: internal/utils.py, note: "a trailing-separator row (slugify(\"eu \") == \"eu\") kills the two removesuffix mutants; truncate(\"hb\", 1) == \"h\" and truncate(\"hb\", 0) == \"\" kill two more; the seven that remain are equivalent (n < 0 and len(s) < n in truncate, the three dash-flag literals in slugify, b <= a and / for // in days_between) and may live only if recorded beside the tests" }
 
 - id: CTRL.R7.no-survivors-placement
