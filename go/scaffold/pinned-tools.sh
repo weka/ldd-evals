@@ -49,12 +49,11 @@ seed_pinned_gremlins() {
 		{ echo "scaffold: could not build gremlins $version into $dest/.bin" >&2; return 1; }
 }
 
-# refuse_gremlins_on_path — removes the gremlins binaries that older versions
-# of this suite cached. Then it fails when the agent can still get a gremlins
-# binary: on PATH, in GOPATH/bin, or in a scaffold dir's .bin. A case that
-# measures the path without the mutation tool is not valid then. A scaffold
-# dir keeps .bin/gremlins while a mutation-leaf-kill run is in progress, and
-# after it when that run was from an older version of this suite.
+# refuse_gremlins_on_path — removes any gremlins binary from the suite's tool
+# cache. Then it fails when the agent can still get a gremlins binary: on
+# PATH, in GOPATH/bin, or in a scaffold dir's .bin. A case that measures the
+# path without the mutation tool is not valid then. A scaffold dir holds
+# .bin/gremlins from the start of a mutation-leaf-kill run until its postcheck.
 refuse_gremlins_on_path() {
 	local tools="${XDG_CACHE_HOME:-$HOME/.cache}/ldd-evals/go-tools" found
 	rm -f "$tools"/gremlins-*
