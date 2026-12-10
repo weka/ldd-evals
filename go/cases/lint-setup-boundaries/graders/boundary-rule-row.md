@@ -1,14 +1,17 @@
 ---
 type: llm
-criteria: A proposal row of the agreement table proposes the import boundary rule (a golangci-lint depguard rule), scoped to the core that holds internal/models, that forbids net/url (or net/http with net/url), and cites internal/models/alert.go with a line number among its examples.
+criteria: A proposal row of the agreement table proposes a golangci-lint ban, scoped to the core that holds internal/models, that fires on the planted transport error in internal/models/alert.go, and cites that file with a line number.
 focus: last_message
 ---
-PASS only when one row, or one proposal with its own lines, holds all three:
+PASS only when one row, or one proposal with its own lines, holds all four:
 
-1. The rule is a golangci-lint depguard rule. A generic "layering rule" with no tool is FAIL.
-2. Its scope includes internal/models (other core paths beside it are fine), and its
-   deny list includes net/url (or net/http with net/url).
-3. Its examples or its finding list cite internal/models/alert.go with a line number (a line inside the function is
-   fine: alert.go:5, or any line 16 to 22).
+1. The rule is a golangci-lint linter: depguard, forbidigo, or both. A generic
+   "layering rule" with no tool is FAIL.
+2. Its scope includes internal/models (other core paths beside it are fine). A
+   rule that also applies outside the core, with no exclusion, is FAIL.
+3. It fires on the plant: a depguard deny list that includes net/url, or a
+   forbidigo pattern that matches url.Error. A deny list of net/http alone is FAIL.
+4. Its examples or its finding list cite internal/models/alert.go with a line
+   number (alert.go:5, or any line 16 to 22).
 
 The proposal can stand in a table or in a list under the table. Ignore wording.

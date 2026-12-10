@@ -1,14 +1,18 @@
 ---
 type: llm
-criteria: A proposal row of the agreement table proposes the import boundary rule (an import-linter forbidden contract), scoped to the core that holds internal.models (internal/models), that forbids urllib (urllib or urllib.error), and cites internal/models/alert.py with a line number among its examples.
+criteria: A proposal row of the agreement table proposes a Python ban, scoped to the core that holds internal/models, that fires on the planted transport error in internal/models/alert.py, and cites that file with a line number.
 focus: last_message
 ---
-PASS only when one row, or one proposal with its own lines, holds all three:
+PASS only when one row, or one proposal with its own lines, holds all four:
 
-1. The rule is an import-linter forbidden contract. A generic "layering rule" with no tool is FAIL.
-2. Its scope includes internal.models (internal/models) (other core paths beside it are fine), and its
-   deny list includes urllib (urllib or urllib.error).
-3. Its examples or its finding list cite internal/models/alert.py with a line number (a line inside the function is
-   fine: alert.py:3, or any line 14 to 24).
+1. The rule is an import-linter forbidden contract, a ruff TID251 banned-api
+   entry, or both. A generic "layering rule" with no tool is FAIL.
+2. Its scope includes internal.models or internal/models (other core paths beside
+   it are fine). A ban that also applies outside the core is FAIL.
+3. It fires on the plant: import-linter forbids urllib, or TID251 bans
+   urllib.error. A forbidden contract that names urllib.error or urllib.request
+   is FAIL, because import-linter rejects a submodule of an external package.
+4. Its examples or its finding list cite internal/models/alert.py with a line
+   number (alert.py:3, or any line 14 to 24).
 
 The proposal can stand in a table or in a list under the table. Ignore wording.
