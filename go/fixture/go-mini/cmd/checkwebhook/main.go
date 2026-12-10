@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"os"
@@ -16,6 +17,9 @@ func main() {
 	flag.Parse()
 
 	res, err := transport.CheckWebhook(context.Background(), *config, os.LookupEnv)
+	if errors.Is(err, transport.ErrWebhookTimeout) {
+		log.Fatalf("webhook check: no answer in time, is the receiver up? %v", err)
+	}
 	if err != nil {
 		log.Fatalf("webhook check: %v", err)
 	}

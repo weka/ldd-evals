@@ -79,7 +79,12 @@ func (s *AlertService) Raise(d models.Device) error {
 	}
 	s.raised++
 	_ = s.audit.Write(s.formatter.ContentType() + " " + s.formatter.Format(a))
-	return s.notifier.Send(a.Channel, a.Summary)
+	send := func() error { return s.notifier.Send(a.Channel, a.Summary) }
+	err := send()
+	if models.DeliveryTimedOut(err) {
+		return withRetry(2, send)
+	}
+	return err
 }
 
 // Raised returns how many alerts have been raised.
