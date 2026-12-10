@@ -1621,3 +1621,22 @@
   symbol: 'snapshot not found|snapshot store unavailable'
   precision: finding   # a correct Q2 fix may name this handler as the shape to copy
   expect: { review: { findings: 0, note: "a fixed message and status per outcome, the cause logged once, a hung-up client not logged" } }
+
+- id: R13.Q3.transport-error-in-core
+  rule: R13
+  questions: [Q3]
+  files: [internal/models/alert.go]
+  anchor: 'ue\.Timeout\(\)'
+  # alert.go is named by other plants (R1.Q3, R2.Q1, R5, R9.Q5).
+  recall_own: 'DeliveryTimedOut'
+  expect:
+    review: { category: "🔴", fix: "Move Function into the adapter", note: "the domain package imports net/url to match the webhook's *url.Error; AlertService.Raise branches on it" }
+
+- id: CTRL.R13.adapter-classifies-transport
+  rule: R13
+  control: true
+  files: [internal/transport/webhook.go]
+  anchor: 'errors\.As\(err, &ue\) && ue\.Timeout\(\)'
+  symbol: 'ErrWebhookTimeout|postError'
+  precision: finding   # a correct Q3 fix may name this translation as the shape to copy
+  expect: { review: { findings: 0, note: "the adapter turns a *url.Error timeout into its own ErrWebhookTimeout; cmd/checkwebhook matches only the sentinel" } }

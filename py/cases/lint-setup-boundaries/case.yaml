@@ -1,0 +1,12 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ../scaffold/default.sh
+postcheck: ./postcheck.sh
+tier: cheap
+notes: |
+  The lint-setup skill's error-boundary step, run headless. The skill maps the
+  layers (core, adapter, edge), scans the three high-risk leak classes, and
+  proposes one row per class for its agreement table, then stops before any
+  edit, because no user can agree. Plants: R13.Q3.transport-error-in-core (internal/models/alert.py imports urllib.error to read the notifier's cause) and R13.Q2.error-text-to-client (internal/handlers/lookup.py:21 answers str(err)).
+  Controls: CTRL.R13.adapter-classifies-transport (internal/transport/client.py:40), CTRL.R13.edge-public-message (internal/handlers/tenant_devices.py).
+  The postcheck holds the headless promise: the tree is unchanged.
