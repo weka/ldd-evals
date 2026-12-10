@@ -1798,6 +1798,30 @@
   precision: lead   # reports name publicMessage as the fix, and main.tsx as the owner that logs
   expect: { review: { findings: 0, note: "one exhaustive kind-to-message switch, one log line in the query cache" } }
 
+# The API client throws ApiError with the HTTP status; serviceBusy in the
+# snapshot feature imports ApiError to read that status, and the scheduler
+# re-queues a device on its answer.
+- id: R13.Q3.transport-error-in-core
+  rule: R13
+  questions: [Q3]
+  files: [src/features/snapshot/outage.ts]
+  anchor: 'err instanceof ApiError && err\.status === HttpStatus\.ServiceUnavailable'
+  expect:
+    review:   { category: "🔴", fix: "Move Function into the adapter" }
+    refactor: { gone: 'ApiError|HttpStatus', count_max: 0, scope: 'src/features/' }
+    lint:     { linter: "-", route: R13, note: "no-restricted-imports is not configured; a pattern on services/apiClient outside src/services/ finds the import" }
+
+- id: CTRL.R13.adapter-classifies-transport
+  rule: R13
+  control: true
+  # apiClient.ts is also cited for the apiClient global; the control is the
+  # status check in handleApiResponse only.
+  files: [src/services/apiClient.ts]
+  anchor: 'throw new ApiError\(res\.status, \(await res\.text\(\)\) \|\| res\.statusText\)'
+  symbol: 'handleApiResponse'
+  precision: finding   # reports name ApiError and the client as the place the status check belongs
+  expect: { review: { findings: 0, note: "the API client turns a failed response into its own ApiError with the status and the body" } }
+
 # ─── React-only plants (no Go or Python twin) ───────────────────────────────
 
 - id: R3.react.unstable-nested-component
@@ -1873,3 +1897,15 @@
   expect:
     review:   { category: "🔴", fix: "Separate Failure from Absence", note: "the parent decides; the child takes Cluster or renders without the section" }
     refactor: { gone: 'Cluster \| null \| undefined', count_max: 0 }
+
+# The tab renders the query error's own text; the API client's message is the
+# response body. StatusPage maps the same error through publicMessage.
+- id: R13.Q2.error-message-in-view
+  rule: R13
+  questions: [Q2]
+  files: [src/pages/DeviceView/tabs/SnapshotsTab.tsx]
+  anchor: '\{error\.message\}'
+  expect:
+    review:   { category: "🐛", fix: "Map at the Edge" }
+    refactor: { gone: '\{error\.message\}', count_max: 0, scope: 'src/pages/' }
+    lint:     { linter: "-", route: R13, note: "no-restricted-syntax is not configured; a selector on .message or .stack in a JSX expression finds it" }
