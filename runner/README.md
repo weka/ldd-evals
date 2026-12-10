@@ -64,10 +64,15 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
   synced skills and plugins, and messages from other sessions, and `--disallowedTools ListAgents` hides the
   other local sessions. A trace is committed evidence, so none of these may reach it. `LDD_INSTALLED_PLUGINS` points
   at `/dev/null`, so the plugin's scripts find no installed plugin: a generic plugin that finds one hands it the
-  files of its language, and the run then measures that plugin. A case's `case.yaml` `env:` map
+  files of its language, and the run then measures that plugin. A `PreToolUse` hook in `--settings` blocks
+  each tool call whose input names a path under `~/.claude/plugins` (a marketplace clone or the plugin cache),
+  and the agent reads "Blocked: this path is outside the task". A run whose trace holds such a call that did
+  not fail gets a failing synthetic `isolation` grader, in a live run and in a regrade: the run used an
+  installed plugin, not the plugin under test. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` turns off background
+  shells and agents, so no background notice starts a segment after the report. A case's `case.yaml` `env:` map
   adds its variables to the agent's environment, after the runner's own, so a case value wins over the runner's,
-  except that a case cannot set `CLAUDE_AUTO_BACKGROUND_TASKS` or override `IS_SANDBOX=1` or
-  `ENABLE_CLAUDEAI_MCP_SERVERS=false`. The postcheck does
+  except that a case cannot set `CLAUDE_AUTO_BACKGROUND_TASKS` or override `IS_SANDBOX=1`,
+  `ENABLE_CLAUDEAI_MCP_SERVERS=false` or `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`. The postcheck does
   not get the map. Runs recorded before this was stripped
   (every baseline up to go-2.10.0-5828c34) carry that host behavior in their `segments` and polling counts.
 

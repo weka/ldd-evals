@@ -26,15 +26,18 @@ import (
 
 // ToolCall is one tool_use block from an assistant message. Input is the
 // compact JSON encoding of the tool's input object, so graders can regex over
-// e.g. `"file_path":"services/x.go"`.
+// e.g. `"file_path":"services/x.go"`. Failed is true when the tool's result
+// came back as an error, for example when a hook blocked the call.
 type ToolCall struct {
-	Name  string `json:"name"`
-	Input string `json:"input"`
+	Name   string `json:"name"`
+	Input  string `json:"input"`
+	Failed bool   `json:"failed"`
 }
 
 // Trace is the parsed event stream of one headless claude run.
 type Trace struct {
 	toolCalls   []ToolCall
+	callIndex   map[string]int // tool_use id -> index in toolCalls
 	lastText    string
 	results     []string // one final text per result event
 	complete    bool
@@ -66,6 +69,7 @@ type assistantMessage struct {
 
 type contentBlock struct {
 	Type  string          `json:"type"`
+	ID    string          `json:"id"`
 	Name  string          `json:"name"`
 	Text  string          `json:"text"`
 	Input json.RawMessage `json:"input"`
@@ -85,7 +89,7 @@ func ParseFile(path string) (Trace, error) {
 // (timeout, crash) still parses; Complete reports false for it.
 func Parse(r io.Reader) (Trace, error) {
 	var raw bytes.Buffer
-	tr := Trace{}
+	tr := Trace{callIndex: map[string]int{}}
 	reader := bufio.NewReader(io.TeeReader(r, &raw))
 	for lineNo := 1; ; lineNo++ {
 		line, err := reader.ReadBytes('\n')
@@ -117,6 +121,7 @@ func (t *Trace) consume(line []byte) error {
 		return t.consumeAssistant(ev.Message)
 	case "user":
 		t.workAfter = t.complete
+		t.consumeUser(ev.Message)
 	case "result":
 		t.consumeResult(ev)
 	}
@@ -131,6 +136,7 @@ func (t *Trace) consumeAssistant(message json.RawMessage) error {
 	for _, block := range msg.Content {
 		switch block.Type {
 		case "tool_use":
+			t.callIndex[block.ID] = len(t.toolCalls)
 			t.toolCalls = append(t.toolCalls, ToolCall{Name: block.Name, Input: compact(block.Input)})
 		case "text":
 			if strings.TrimSpace(block.Text) != "" {
@@ -139,6 +145,37 @@ func (t *Trace) consumeAssistant(message json.RawMessage) error {
 		}
 	}
 	return nil
+}
+
+// userMessage is a user event's message. Its content is the prompt text, or
+// a list of blocks that holds the tool results.
+type userMessage struct {
+	Content json.RawMessage `json:"content"`
+}
+
+type toolResultBlock struct {
+	Type      string `json:"type"`
+	ToolUseID string `json:"tool_use_id"`
+	IsError   bool   `json:"is_error"`
+}
+
+// consumeUser marks each tool call whose result is an error as Failed. Only
+// the tool results of a user event are read, so a message of another shape
+// carries nothing to record, and the call then stays not Failed.
+func (t *Trace) consumeUser(message json.RawMessage) {
+	var msg userMessage
+	if json.Unmarshal(message, &msg) != nil || !bytes.HasPrefix(bytes.TrimSpace(msg.Content), []byte("[")) {
+		return
+	}
+	var blocks []toolResultBlock
+	if json.Unmarshal(msg.Content, &blocks) != nil {
+		return
+	}
+	for _, b := range blocks {
+		if i, ok := t.callIndex[b.ToolUseID]; ok && b.Type == "tool_result" && b.IsError {
+			t.toolCalls[i].Failed = true
+		}
+	}
 }
 
 // consumeResult folds one result event in. A session that schedules its own
