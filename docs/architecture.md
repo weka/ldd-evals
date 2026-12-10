@@ -46,8 +46,8 @@ keeps a plugin clone at about 2 MB.
   the copy that it passes to `--plugin-dir`. A `PreToolUse` hook in the
   `--settings` of the agent blocks each tool call whose input names a path
   under `~/.claude/plugins`. A run whose trace still holds such a call that
-  did not fail gets a failing `isolation` grader, in a live run and in a
-  regrade. Its pass rate then does not count a plugin that the run did not
+  the hook did not block gets a failing `isolation` grader, in a live run and
+  in a regrade. Its pass rate then does not count a plugin that the run did not
   measure.
 - **The agent's tools.** A scaffold puts pinned tools in `<scaffold>/.bin`, and
   the runner puts that directory first on the agent's `PATH`, so the agent runs

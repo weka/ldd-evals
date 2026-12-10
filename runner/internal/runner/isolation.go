@@ -70,14 +70,15 @@ type hookCommand struct {
 
 // isolationOutcome is the synthetic failing grader for a run whose agent read
 // or ran a file of an installed plugin: a tool call that names
-// installedPluginPaths and did not fail. Such a run does not measure the
-// plugin under test. A call that the hook blocked failed, so it does not
-// count. The live run and regrade both derive it from the trace.
+// installedPluginPaths and that the hook did not block. Such a run does not
+// measure the plugin under test. A call that ran and failed still counts: an
+// installed script that exits 1 has run. The live run and regrade both derive
+// it from the trace.
 func isolationOutcome(tr trace.Trace) (grade.Outcome, bool) {
 	used := 0
 	first := ""
 	for _, c := range tr.ToolCalls() {
-		if c.Failed || !installedPluginRE.MatchString(c.Input) {
+		if strings.Contains(c.Error, blockedMessage) || !installedPluginRE.MatchString(c.Input) {
 			continue
 		}
 		if used == 0 {

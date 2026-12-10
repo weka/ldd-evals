@@ -26,12 +26,13 @@ import (
 
 // ToolCall is one tool_use block from an assistant message. Input is the
 // compact JSON encoding of the tool's input object, so graders can regex over
-// e.g. `"file_path":"services/x.go"`. Failed is true when the tool's result
-// came back as an error, for example when a hook blocked the call.
+// e.g. `"file_path":"services/x.go"`. Error is the text of the tool's result
+// when that result is an error, for example the message of a hook that blocked
+// the call; it is empty for a call that did not fail.
 type ToolCall struct {
-	Name   string `json:"name"`
-	Input  string `json:"input"`
-	Failed bool   `json:"failed"`
+	Name  string `json:"name"`
+	Input string `json:"input"`
+	Error string `json:"error,omitempty"`
 }
 
 // Trace is the parsed event stream of one headless claude run.
@@ -154,14 +155,15 @@ type userMessage struct {
 }
 
 type toolResultBlock struct {
-	Type      string `json:"type"`
-	ToolUseID string `json:"tool_use_id"`
-	IsError   bool   `json:"is_error"`
+	Type      string          `json:"type"`
+	ToolUseID string          `json:"tool_use_id"`
+	IsError   bool            `json:"is_error"`
+	Content   json.RawMessage `json:"content"`
 }
 
-// consumeUser marks each tool call whose result is an error as Failed. Only
-// the tool results of a user event are read, so a message of another shape
-// carries nothing to record, and the call then stays not Failed.
+// consumeUser records the result text of each tool call whose result is an
+// error. Only the tool results of a user event are read, so a message of
+// another shape carries nothing to record.
 func (t *Trace) consumeUser(message json.RawMessage) {
 	var msg userMessage
 	if json.Unmarshal(message, &msg) != nil || !bytes.HasPrefix(bytes.TrimSpace(msg.Content), []byte("[")) {
@@ -173,9 +175,29 @@ func (t *Trace) consumeUser(message json.RawMessage) {
 	}
 	for _, b := range blocks {
 		if i, ok := t.callIndex[b.ToolUseID]; ok && b.Type == "tool_result" && b.IsError {
-			t.toolCalls[i].Failed = true
+			t.toolCalls[i].Error = resultText(b.Content)
 		}
 	}
+}
+
+// resultText is the text of a tool result's content: a string, or a list of
+// blocks whose text blocks are joined.
+func resultText(content json.RawMessage) string {
+	var text string
+	if json.Unmarshal(content, &text) == nil {
+		return text
+	}
+	var blocks []contentBlock
+	if json.Unmarshal(content, &blocks) != nil {
+		return ""
+	}
+	parts := make([]string, 0, len(blocks))
+	for _, b := range blocks {
+		if b.Type == "text" {
+			parts = append(parts, b.Text)
+		}
+	}
+	return strings.Join(parts, "\n")
 }
 
 // consumeResult folds one result event in. A session that schedules its own

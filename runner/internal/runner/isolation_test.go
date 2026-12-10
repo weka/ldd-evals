@@ -13,37 +13,51 @@ import (
 	"github.com/weka/ldd-evals/runner/internal/runner"
 )
 
-// installedRead is a trace whose agent reads a skill of the installed plugin.
-// isError sets the is_error flag of the Read's result, as a blocking hook does.
-func installedRead(isError bool) string {
-	flag := "false"
-	if isError {
-		flag = "true"
-	}
+// installedRead is a trace whose agent reads a skill of the installed plugin
+// and gets result as the Read's result.
+func installedRead(result string) string {
 	return strings.Join([]string{
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"~/.claude/plugins/marketplaces/weka-ldd/go-linter-driven-development/skills/lint-setup/SKILL.md"}}]}}`,
-		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":` + flag + `,"content":"skill text"}]}}`,
+		`{"type":"user","message":{"content":[` + result + `]}}`,
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"ls"}}]}}`,
 		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","is_error":false,"content":"x.go"}]}}`,
 		`{"type":"result","subtype":"success","is_error":false,"result":"DONE","total_cost_usd":0.5,"duration_ms":42,"num_turns":3}`,
 	}, "\n") + "\n"
 }
 
+// Results of the Read in installedRead.
+const (
+	readOK      = `{"type":"tool_result","tool_use_id":"t1","is_error":false,"content":"skill text"}`
+	readFailed  = `{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"Exit code 1"}`
+	readBlocked = `{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"PreToolUse:Read hook error: [grep]: Blocked: this path is outside the task. Use the plugin that this session loaded."}`
+)
+
 func TestRunner_UseOfTheInstalledPluginFailsTheRun(t *testing.T) {
-	catTrace(t, installedRead(false))
-	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": passingGrader})
-	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, OutDir: t.TempDir(), Threshold: 1})
-	if res.Passed || len(res.Graders) != 2 {
-		t.Fatalf("result = %+v, want the isolation grader ahead of the passing case grader, and a failed run", res)
+	cases := []struct {
+		name   string
+		result string
+	}{
+		{name: "the call succeeded", result: readOK},
+		{name: "the call ran and failed", result: readFailed},
 	}
-	got := res.Graders[0]
-	if got.Name != "isolation" || got.Passed || !strings.Contains(got.Detail, "1 tool call(s)") || !strings.Contains(got.Detail, "Read call") {
-		t.Errorf("isolation grader = %+v, want a failure that counts the one Read", got)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			catTrace(t, installedRead(tc.result))
+			evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": passingGrader})
+			_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, OutDir: t.TempDir(), Threshold: 1})
+			if res.Passed || len(res.Graders) != 2 {
+				t.Fatalf("result = %+v, want the isolation grader ahead of the passing case grader, and a failed run", res)
+			}
+			got := res.Graders[0]
+			if got.Name != "isolation" || got.Passed || !strings.Contains(got.Detail, "1 tool call(s)") || !strings.Contains(got.Detail, "Read call") {
+				t.Errorf("isolation grader = %+v, want a failure that counts the one Read", got)
+			}
+		})
 	}
 }
 
 func TestRunner_BlockedAttemptOnTheInstalledPluginKeepsTheRunValid(t *testing.T) {
-	catTrace(t, installedRead(true))
+	catTrace(t, installedRead(readBlocked))
 	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": passingGrader})
 	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, OutDir: t.TempDir(), Threshold: 1})
 	if !res.Passed || len(res.Graders) != 1 {
@@ -54,7 +68,7 @@ func TestRunner_BlockedAttemptOnTheInstalledPluginKeepsTheRunValid(t *testing.T)
 func TestRegrade_FailsARecordedRunThatUsedTheInstalledPlugin(t *testing.T) {
 	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": passingGrader})
 	outDir := t.TempDir()
-	catTrace(t, installedRead(false))
+	catTrace(t, installedRead(readOK))
 	runProbe(t, runner.Options{EvalsDir: evalsDir, OutDir: outDir, Threshold: 1})
 	r, err := runner.New(runner.Options{EvalsDir: evalsDir, OutDir: outDir, Threshold: 1})
 	if err != nil {
