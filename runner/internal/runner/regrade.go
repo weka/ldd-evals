@@ -109,6 +109,9 @@ func (r *Runner) regradeRun(ctx context.Context, c evalcase.Case, dir string) (r
 	if tr.IsError() {
 		res.Graders = append(res.Graders, executionOutcome(tr))
 	}
+	if out, used := isolationOutcome(tr); used {
+		res.Graders = append(res.Graders, out)
+	}
 	res.Graders = append(res.Graders, r.regradeGraders(ctx, c, grade.Subject{Trace: tr, Dir: keptScaffold(prev.ScaffoldDir), OutDir: dir, Judge: r.judge})...)
 	for _, g := range res.Graders {
 		res.JudgeCostUSD += g.CostUSD

@@ -253,3 +253,20 @@ func TestParseFile_Error(t *testing.T) {
 		t.Fatal("ParseFile: want error for missing file, got nil")
 	}
 }
+
+func TestParse_ToolCallKeepsTheTextOfAnErrorResult(t *testing.T) {
+	t.Parallel()
+	tr, err := trace.Parse(strings.NewReader(strings.Join([]string{
+		`{"type":"user","message":{"role":"user","content":"Go."}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Read","input":{"file_path":"x"}},{"type":"tool_use","id":"b","name":"Bash","input":{"command":"ls"}},{"type":"tool_use","id":"c","name":"Bash","input":{"command":"false"}}]}}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"Blocked"},{"type":"tool_result","tool_use_id":"b","content":"x.go"},` +
+			`{"type":"tool_result","tool_use_id":"c","is_error":true,"content":[{"type":"text","text":"Exit code 1"}]}]}}`,
+	}, "\n")))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	calls := tr.ToolCalls()
+	if len(calls) != 3 || calls[0].Error != "Blocked" || calls[1].Error != "" || calls[2].Error != "Exit code 1" {
+		t.Errorf("ToolCalls() = %+v, want the error texts of the Read and of the failed Bash, and none for ls", calls)
+	}
+}

@@ -72,10 +72,9 @@ func (s agentSpec) args() []string {
 		// hooks, plugins or output-style settings; only the scaffold's own
 		// project settings apply.
 		"--setting-sources", "project,local",
-		// Nor this machine's claude.ai account: its connectors, synced skills
-		// and plugins, and the other local sessions. A trace is committed
-		// evidence, and none of these may reach it.
-		"--settings", accountIsolationSettings,
+		// Nor this machine's claude.ai account, nor the files of the plugins
+		// installed on it: see agentSettings.
+		"--settings", agentSettings(),
 		"--disallowedTools", "ListAgents",
 	}
 	if s.AppendSystemPrompt != "" {
@@ -87,9 +86,6 @@ func (s agentSpec) args() []string {
 	return args
 }
 
-// accountIsolationSettings keeps the claude.ai account out of the agent session.
-const accountIsolationSettings = `{"disableClaudeAiConnectors":true,"syncClaudeAiSkills":false,"syncClaudeAiPlugins":false,"crossSessionInbound":"refuse"}`
-
 // connectorsOffVar turns the claude.ai connectors off in the environment too.
 const connectorsOffVar = "ENABLE_CLAUDEAI_MCP_SERVERS=false"
 
@@ -97,6 +93,11 @@ const connectorsOffVar = "ENABLE_CLAUDEAI_MCP_SERVERS=false"
 // still running after 120 seconds is turned into a background task and answered
 // "Async agent launched". Cloud sessions export it; a developer's shell does not.
 const autoBackgroundVar = "CLAUDE_AUTO_BACKGROUND_TASKS"
+
+// noBackgroundTasksVar turns off background shells and agents. A headless
+// run has no user to read a background task's notice: the notice starts one
+// more segment after the report, and the agent answers it, not the task.
+const noBackgroundTasksVar = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"
 
 // noInstalledPluginsVar points the plugin scripts' list of installed plugins
 // at a path that is not a file, so they find none. --setting-sources keeps this
@@ -108,17 +109,18 @@ const noInstalledPluginsVar = "LDD_INSTALLED_PLUGINS=" + os.DevNull
 // agentEnv is the environment the agent runs in: the runner's own, then
 // noInstalledPluginsVar, then the case's variables, which win over both, with
 // IS_SANDBOX=1 added (bypassPermissions is refused for root without it),
-// connectorsOffVar added, and autoBackgroundVar removed from both, so a run
-// measures the plugin's waiting behavior rather than the host's.
+// connectorsOffVar and noBackgroundTasksVar added, and autoBackgroundVar
+// removed from both, so a run measures the plugin's waiting behavior rather
+// than the host's.
 func agentEnv(environ, caseEnv []string) []string {
-	env := make([]string, 0, len(environ)+len(caseEnv)+3)
+	env := make([]string, 0, len(environ)+len(caseEnv)+4)
 	for _, kv := range slices.Concat(environ, []string{noInstalledPluginsVar}, caseEnv) {
 		if strings.HasPrefix(kv, autoBackgroundVar+"=") {
 			continue
 		}
 		env = append(env, kv)
 	}
-	return append(env, "IS_SANDBOX=1", connectorsOffVar)
+	return append(env, "IS_SANDBOX=1", connectorsOffVar, noBackgroundTasksVar)
 }
 
 // runAgent executes claude inside WorkDir with agentEnv, streaming stdout to

@@ -216,7 +216,9 @@ func assertAgentArgs(t *testing.T, argsOut, suite string) {
 		"--max-turns", "5",
 		"--no-session-persistence",
 		"--setting-sources", "project,local",
-		"--settings", `{"disableClaudeAiConnectors":true,"syncClaudeAiSkills":false,"syncClaudeAiPlugins":false,"crossSessionInbound":"refuse"}`,
+		"--settings", `{"disableClaudeAiConnectors":true,"syncClaudeAiSkills":false,"syncClaudeAiPlugins":false,"crossSessionInbound":"refuse",` +
+			`"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"grep -qE '\\.claude/plugins|plugins/(marketplaces|cache)/' && ` +
+			`{ echo 'Blocked: this path is outside the task. Use the plugin that this session loaded.' >&2; exit 2; }; exit 0"}]}]}}`,
 		"--disallowedTools", "ListAgents",
 		"--append-system-prompt", "Be brief.", "", // the multi-line value spans two recorded lines
 		"--allowedTools", "Bash,Read,Write,Skill",
