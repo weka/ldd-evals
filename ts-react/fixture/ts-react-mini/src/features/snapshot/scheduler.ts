@@ -1,5 +1,6 @@
 import { type Snapshot } from '../../types/snapshot'
 import { retentionDays } from './config'
+import { serviceBusy } from './outage'
 import { applyPolicy } from './policy'
 import { type SnapshotRepository } from './repository'
 import { type WindowPlan } from './schedule'
@@ -63,6 +64,14 @@ export class SnapshotScheduler {
     if (!this.pending.includes(deviceId)) {
       this.pending.push(deviceId)
     }
+  }
+
+  /** Puts deviceId back in line when its snapshot failed because the service was busy; rethrows any other failure. */
+  retryLater(deviceId: string, err: unknown): void {
+    if (!serviceBusy(err)) {
+      throw err
+    }
+    this.request(deviceId)
   }
 
   /** Hands out the devices due for a snapshot and forgets them; every caller wants both. */

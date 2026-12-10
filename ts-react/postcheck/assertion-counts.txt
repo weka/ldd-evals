@@ -15,7 +15,7 @@
 5 ./src/features/snapshot/config.test.ts
 3 ./src/features/snapshot/policy.test.ts
 9 ./src/features/snapshot/schedule.test.ts
-9 ./src/features/snapshot/scheduler.test.ts
+12 ./src/features/snapshot/scheduler.test.ts
 2 ./src/hooks/registry.test.ts
 1 ./src/hooks/useAlerts.test.tsx
 1 ./src/hooks/useDeviceFeed.test.tsx

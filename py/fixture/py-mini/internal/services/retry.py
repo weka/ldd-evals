@@ -3,7 +3,7 @@
 import time
 from collections.abc import Callable
 
-from internal.models.alert import Alert
+from internal.models.alert import Alert, delivery_can_retry
 from internal.models.job_kind import Priority
 from internal.services.notify import NotifyError, send_alert
 
@@ -29,7 +29,7 @@ def _priority_attempts(p: Priority) -> int:
 
 
 def with_retry(attempts: int, fn: Callable[[], None]) -> None:
-    """Call fn until it succeeds or attempts run out.
+    """Call fn until it succeeds, attempts run out or a failure cannot clear.
 
     Backs off a second longer after each failure.
     """
@@ -39,6 +39,8 @@ def with_retry(attempts: int, fn: Callable[[], None]) -> None:
             fn()
             return
         except NotifyError as e:
+            if not delivery_can_retry(e):
+                raise
             err = e
         time.sleep(attempt + 1)
     if err is not None:

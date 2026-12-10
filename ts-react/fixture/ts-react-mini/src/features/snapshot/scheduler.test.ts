@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { ApiError, HttpStatus } from '../../services/apiClient'
 import { SnapshotRepository } from './repository'
 import { Window, WindowPlan } from './schedule'
 import { SnapshotScheduler } from './scheduler'
@@ -66,6 +67,14 @@ describe('SnapshotScheduler', () => {
     sched.request('dev-1')
     sched.request('dev-2')
     expect(sched.drainPending()).toEqual(['dev-1', 'dev-2'])
+    expect(sched.drainPending()).toEqual([])
+  })
+
+  it('puts a device back in line only when the service was busy', () => {
+    const [sched] = scheduler()
+    sched.retryLater('dev-1', new ApiError(HttpStatus.ServiceUnavailable, 'busy'))
+    expect(sched.drainPending()).toEqual(['dev-1'])
+    expect(() => sched.retryLater('dev-2', new Error('disk full'))).toThrow('disk full')
     expect(sched.drainPending()).toEqual([])
   })
 })

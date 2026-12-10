@@ -2,6 +2,7 @@ package transport_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"example.com/go-mini/internal/transport"
 )
@@ -73,6 +75,20 @@ func TestCheckWebhook_ReportsAFailureStatus(t *testing.T) {
 	}
 	if res.Status != http.StatusBadGateway {
 		t.Errorf("Status = %d, want %d", res.Status, http.StatusBadGateway)
+	}
+}
+
+func TestCheckWebhook_ReportsATimeout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err := transport.CheckWebhook(ctx, writeConfig(t, srv.URL), noVariables)
+	if !errors.Is(err, transport.ErrWebhookTimeout) {
+		t.Fatalf("CheckWebhook() error = %v, want ErrWebhookTimeout", err)
 	}
 }
 

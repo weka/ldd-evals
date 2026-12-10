@@ -1763,3 +1763,30 @@
   symbol: 'tenant_devices'
   precision: finding   # reports name it as the edge the lookup handler should copy
   expect: { review: { findings: 0, note: "one domain class to a fixed message and 503, logged once with the trace id" } }
+
+# The notifier raises NotifyError over the urllib error; delivery_can_retry in
+# the domain package imports urllib.error to read that cause, and with_retry
+# stops on its answer.
+- id: R13.Q3.transport-error-in-core
+  rule: R13
+  questions: [Q3]
+  files: [internal/models/alert.py]
+  anchor: 'isinstance\(cause, urllib\.error\.(HTTPError|URLError)\)'
+  # alert.py is cited for the Alert.channel, models-size and docstring plants;
+  # the plant is named by its lines, its function, or urllib beside models.
+  recall_own: 'alert\.py:(3|1[4-9]|2[0-4])\b|delivery_can_retry|models[^\n|]{0,60}urllib|urllib[^\n|]{0,60}models'
+  expect:
+    review:   { category: "🔴", fix: "Move Function into the adapter" }
+    refactor: { gone: 'urllib', count_max: 0, scope: 'internal/models/' }
+    lint:     { linter: "-", route: R13, note: "ruff has no layer rule; an import-linter forbidden contract on internal.models finds the import" }
+
+- id: CTRL.R13.adapter-classifies-transport
+  rule: R13
+  control: true
+  # client.py is also cited for the Case B plants; the control is the reachable
+  # method only.
+  files: [internal/transport/client.py]
+  anchor: 'except urllib\.error\.URLError:$'
+  symbol: 'reachable'
+  precision: finding   # reports name it as the place the retry decision belongs
+  expect: { review: { findings: 0, note: "the transport adapter catches the urllib error and turns it into its own answer, a bool" } }
