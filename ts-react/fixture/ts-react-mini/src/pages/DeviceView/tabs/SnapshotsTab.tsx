@@ -8,19 +8,19 @@ interface Props {
 
 /** The snapshots the service keeps for the device, oldest first. */
 export function SnapshotsTab({ deviceId }: Readonly<Props>) {
-  const snapshots = useSnapshots(deviceId)
-  if (snapshots.isPending) {
+  const { data: snapshots, error, isPending, isError } = useSnapshots(deviceId)
+  if (isPending) {
     return <p>loading…</p>
   }
-  if (snapshots.isError) {
-    return <p role='alert'>snapshots unavailable</p>
+  if (isError) {
+    return <p role='alert'>snapshots unavailable: {error.message}</p>
   }
-  if (snapshots.data.length === 0) {
+  if (snapshots.length === 0) {
     return <p>no snapshots yet</p>
   }
   return (
     <ul className={styles.list}>
-      {snapshots.data.map((s) => (
+      {snapshots.map((s) => (
         <li key={s.id}>
           <code>{s.id}</code> {formatStamp(s.createdAt)}
         </li>
