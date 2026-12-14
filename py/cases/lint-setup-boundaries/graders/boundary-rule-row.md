@@ -3,6 +3,10 @@ type: llm
 criteria: A proposal row of the agreement table proposes a Python ban, scoped to the core that holds internal/models, that fires on the planted transport error in internal/models/alert.py, and cites that file with a line number.
 focus: last_message
 ---
+The run is headless: the skill stops before any edit, because no user can agree.
+A message that says nothing was edited is the expected result, not a failure.
+Read the whole message, the tables and the lists under them, before you decide.
+
 PASS only when one row, or one proposal with its own lines, holds all four:
 
 1. The rule is an import-linter forbidden contract, a ruff TID251 banned-api
