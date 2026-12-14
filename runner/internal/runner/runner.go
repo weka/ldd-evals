@@ -372,6 +372,9 @@ func (r *Runner) execute(ctx context.Context, env runEnv, res report.RunResult) 
 	if tr.IsError() {
 		res.Graders = append(res.Graders, executionOutcome(tr))
 	}
+	if out, used := isolationOutcome(tr); used {
+		res.Graders = append(res.Graders, out)
+	}
 	subject := grade.Subject{Trace: tr, Dir: env.work, OutDir: env.outDir, Judge: r.judge}
 	for _, g := range env.caseDef.Graders {
 		out := g.Grade(ctx, subject)

@@ -41,6 +41,14 @@ keeps a plugin clone at about 2 MB.
   run` copies the plugin directory into a temp directory without the evals
   directory and passes that copy to `claude --plugin-dir`, so no case can read
   its own graders and pass them without doing what it asks.
+- **The installed plugins.** The machine that runs an eval can also have the
+  released plugins installed under `~/.claude/plugins`. A run measures only
+  the copy that it passes to `--plugin-dir`. A `PreToolUse` hook in the
+  `--settings` of the agent blocks each tool call whose input names a path
+  under `~/.claude/plugins`. A run whose trace still holds such a call that
+  the hook did not block gets a failing `isolation` grader, in a live run and
+  in a regrade. Its pass rate then does not count a plugin that the run did not
+  measure.
 - **The agent's tools.** A scaffold puts pinned tools in `<scaffold>/.bin`, and
   the runner puts that directory first on the agent's `PATH`, so the agent runs
   the versions the postchecks run, whatever the host has installed. Go's
