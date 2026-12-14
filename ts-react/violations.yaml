@@ -1728,6 +1728,8 @@
   questions: [Q2]
   files: [src/pages/Settings/ChannelsForm.tsx, src/pages/DeviceView/tabs/HeartbeatsTab.tsx]
   anchor: 'setOutcome\((err instanceof Error \? err\.message : String\(err\)|`rejected: \$\{String\(err\)\}`)\)'
+  # ChannelsForm.tsx is also cited by other rules' rows; the line must name the error text.
+  recall_own: '(?i:(ChannelsForm|HeartbeatsTab)\.tsx[^\n]{0,300}(err\.message|String\(err\)|error (message|text))|(err\.message|String\(err\)|error (message|text))[^\n]{0,300}(ChannelsForm|HeartbeatsTab)\.tsx)'
   expect:
     review:   { category: "🐛", fix: "Map at the Edge" }
     lint:     { linter: "-", route: R13, note: "no-restricted-syntax and consistent-type-assertions are not configured" }
@@ -1740,7 +1742,7 @@
   questions: [Q3]
   files: [src/pages/DeviceView/DeviceView.tsx]
   anchor: 'err instanceof ApiError && err\.status === HttpStatus\.NotFound'
-  recall_own: '(?i:DeviceView\.tsx[^\n]*(ApiError|HttpStatus|status code|transport|adapter|gateway)|(ApiError|HttpStatus\.NotFound)[^\n]*DeviceView\.tsx)'
+  recall_own: '(?i:DeviceView\.tsx[^\n]{0,200}(ApiError|HttpStatus|status code)|(ApiError|HttpStatus\.NotFound)[^\n]{0,200}DeviceView\.tsx)'
   expect:
     review:   { category: "🔴", fix: "Extract Gateway" }
     refactor: { gone: 'instanceof ApiError', count_max: 0, scope: 'src/(pages|hooks|components|context)/' }
