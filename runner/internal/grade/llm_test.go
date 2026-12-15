@@ -112,10 +112,14 @@ func TestLLM_Prompt(t *testing.T) {
 		t.Errorf("Name/Type = %q/%q", g.Name(), g.Type())
 	}
 	p := g.Prompt("the agent said this")
-	for _, want := range []string{"## CRITERIA\n\nThe function reads as a story.", "## RUBRIC\n\nCite the falsifying questions.", "## FOCUS (last_message)\n\nthe agent said this", "VERDICT: PASS", "VERDICT: FAIL"} {
+	for _, want := range []string{"## CRITERIA\n\nThe function reads as a story.", "## RUBRIC\n\nCite the falsifying questions.", "## FOCUS (last_message)\n\n<focus>\nthe agent said this\n</focus>", "VERDICT: PASS", "VERDICT: FAIL"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("Prompt missing %q:\n%s", want, p)
 		}
+	}
+	// A heading at the start of the focus text stays inside the fence.
+	if h := g.Prompt("## Project\n\nthe table"); !strings.Contains(h, "<focus>\n## Project\n\nthe table\n</focus>") {
+		t.Errorf("Prompt must fence a focus text that starts with a heading:\n%s", h)
 	}
 	noRubric, err := grade.NewLLM("g", "c", "", grade.FocusLastMessage())
 	if err != nil {

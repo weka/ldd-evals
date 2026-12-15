@@ -2,12 +2,17 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
 )
+
+// ErrWebhookTimeout means the webhook did not answer before the deadline.
+var ErrWebhookTimeout = errors.New("transport: webhook did not answer in time")
 
 // Result holds the status code of the POST. CheckWebhook also returns it with
 // the error for a non-2xx status.
@@ -35,13 +40,23 @@ func CheckWebhook(ctx context.Context, path string, env func(string) (string, bo
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return Result{}, fmt.Errorf("transport: post %s: %w", endpoint, err)
+		return Result{}, postError(endpoint, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return Result{Status: resp.StatusCode}, fmt.Errorf("transport: post %s: status %d", endpoint, resp.StatusCode)
 	}
 	return Result{Status: resp.StatusCode}, nil
+}
+
+// postError keeps a timeout apart from the other failures of the POST, so a
+// caller can tell a slow receiver from a broken one.
+func postError(endpoint string, err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) && ue.Timeout() {
+		return fmt.Errorf("transport: post %s: %w", endpoint, ErrWebhookTimeout)
+	}
+	return fmt.Errorf("transport: post %s: %w", endpoint, err)
 }
 
 // envTemplate is a text with references to environment variables: $$, $VAR,
