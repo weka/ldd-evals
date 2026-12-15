@@ -1911,3 +1911,24 @@
     review:   { category: "🐛", fix: "Map at the Edge" }
     refactor: { gone: '\{error\.message\}', count_max: 0, scope: 'src/pages/' }
     lint:     { linter: "-", route: R13, note: "no-restricted-syntax is not configured; a selector on .message or .stack in a JSX expression finds it" }
+
+- id: R13.Q3.slice-domain-reads-driver
+  rule: R13
+  questions: [Q3]
+  files: [src/features/quota/usage.ts]
+  anchor: 'err instanceof ApiError && err\.status === HttpStatus\.ServiceUnavailable'
+  # quota is a feature folder: api.ts is its adapter, usage.ts its domain. The
+  # anchor is also outage.ts's line; recall needs the quota file or function.
+  recall_own: '(?i:(quota/usage\.ts|canSend)[^\n]{0,300}(ApiError|HttpStatus|status)|(ApiError|HttpStatus)[^\n]{0,300}(quota/usage\.ts|canSend))'
+  expect:
+    review:   { category: "🔴", fix: "Move Function into the adapter" }
+    lint:     { linter: "-", route: R13, note: "an instanceof selector with ignores for src/features/*/api.ts finds the test" }
+
+- id: CTRL.R13.slice-store-file
+  rule: R13
+  control: true
+  files: [src/features/quota/api.ts]
+  anchor: 'cause instanceof ApiError && cause\.status === HttpStatus\.NotFound'
+  symbol: 'fetchQuota|quota/api\.ts'
+  precision: finding   # a correct slice rule names this file as the adapter the ban leaves out
+  expect: { review: { findings: 0, note: "the API file of the quota feature turns a 404 into null and every other failure into an AppError" } }
