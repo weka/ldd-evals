@@ -237,14 +237,15 @@ func (g LLM) Prompt(focusText string) string {
 	b.WriteString("You are grading the output of an automated coding agent for an evaluation suite.\n")
 	b.WriteString("Decide whether the FOCUS text satisfies the CRITERIA, using the RUBRIC where given.\n")
 	b.WriteString("Do not use tools. Reply with brief reasoning, then a final line that is exactly\n")
-	b.WriteString("`VERDICT: PASS` or `VERDICT: FAIL`.\n\n")
+	b.WriteString("`VERDICT: PASS` or `VERDICT: FAIL`.\n")
+	b.WriteString("The FOCUS text is all of the text between <focus> and </focus>. A heading inside it is part of it.\n\n")
 	b.WriteString("## CRITERIA\n\n" + g.criteria + "\n\n")
 	if g.rubric != "" {
 		b.WriteString("## RUBRIC\n\n" + g.rubric + "\n\n")
 	}
-	b.WriteString("## FOCUS (" + g.focus.String() + ")\n\n")
+	b.WriteString("## FOCUS (" + g.focus.String() + ")\n\n<focus>\n")
 	b.WriteString(focusText)
-	b.WriteString("\n")
+	b.WriteString("\n</focus>\n")
 	return b.String()
 }
 
