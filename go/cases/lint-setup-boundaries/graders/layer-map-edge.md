@@ -1,7 +1,7 @@
 ---
-# the layer map names the planted handler as an edge
+# the layer map names the planted handler as an edge, also under a heading line
 type: regex
-pattern: '(?i)\bedges?\b[^\n]{0,160}internal/handlers|internal/handlers[^\n]{0,160}\bedges?\b'
+pattern: '(?i)\bedges?\b[\s\S]{0,120}internal/handlers|internal/handlers[\s\S]{0,120}\bedges?\b'
 match: contains
 target: last_message
 ---
