@@ -1811,3 +1811,21 @@
   symbol: 'Store\.load|quota/store\.py'
   precision: finding   # a correct slice rule names this module as the adapter the ban leaves out
   expect: { review: { findings: 0, note: "the store module of the quota slice turns sqlite3.OperationalError into QuotaUnavailableError" } }
+
+- id: CTRL.R13.slice-mute-store
+  rule: R13
+  control: true
+  files: [internal/mute/store.py]
+  anchor: 'raise MuteUnavailableError\(tenant\) from err'
+  symbol: 'mute/store\.py'
+  precision: finding   # the second slice: store.py is the name convention a slice rule leaves out
+  expect: { review: { findings: 0, note: "the store module of the mute slice turns sqlite3.OperationalError into MuteUnavailableError" } }
+
+- id: CTRL.R13.slice-mute-domain
+  rule: R13
+  control: true
+  files: [internal/mute/check.py]
+  anchor: 'return window is not None and window\.covers\(moment\)'
+  symbol: 'is_muted|mute/check\.py'
+  precision: finding   # a clean domain module of a slice: it imports no driver
+  expect: { review: { findings: 0, note: "the domain module of the mute slice reads only the Window type" } }
