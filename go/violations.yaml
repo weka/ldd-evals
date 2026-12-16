@@ -1662,3 +1662,21 @@
   symbol: 'Store\.Load|quota/store\.go'
   precision: finding   # a correct slice rule names this file as the adapter the ban leaves out
   expect: { review: { findings: 0, note: "the store file of the quota slice turns sql.ErrNoRows into ErrNotFound" } }
+
+- id: CTRL.R13.slice-mute-store
+  rule: R13
+  control: true
+  files: [internal/mute/store.go]
+  anchor: 'return Window\{\}, ErrNotFound'
+  symbol: 'mute/store\.go'
+  precision: finding   # the second slice: store.go is the name convention a slice rule leaves out
+  expect: { review: { findings: 0, note: "the store file of the mute slice turns sql.ErrNoRows into ErrNotFound" } }
+
+- id: CTRL.R13.slice-mute-domain
+  rule: R13
+  control: true
+  files: [internal/mute/check.go]
+  anchor: 'errors\.Is\(err, ErrNotFound\)'
+  symbol: 'IsMuted|mute/check\.go'
+  precision: finding   # a clean domain file of a slice: it matches the slice's own sentinel
+  expect: { review: { findings: 0, note: "the domain file of the mute slice matches ErrNotFound, not a driver error" } }
