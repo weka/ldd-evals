@@ -1932,3 +1932,21 @@
   symbol: 'fetchQuota|quota/api\.ts'
   precision: finding   # a correct slice rule names this file as the adapter the ban leaves out
   expect: { review: { findings: 0, note: "the API file of the quota feature turns a 404 into null and every other failure into an AppError" } }
+
+- id: CTRL.R13.slice-mute-store
+  rule: R13
+  control: true
+  files: [src/features/mute/api.ts]
+  anchor: 'GET /mute failed'
+  symbol: 'fetchMuteWindow|mute/api\.ts'
+  precision: finding   # the second feature: api.ts is the name convention a slice rule leaves out
+  expect: { review: { findings: 0, note: "the API file of the mute feature turns a 404 into null and every other failure into an AppError" } }
+
+- id: CTRL.R13.slice-mute-domain
+  rule: R13
+  control: true
+  files: [src/features/mute/check.ts]
+  anchor: 'return window !== null && covers\(window, moment\)'
+  symbol: 'isMuted|mute/check\.ts'
+  precision: finding   # a clean domain file of a feature: it imports no client
+  expect: { review: { findings: 0, note: "the domain file of the mute feature reads only the MuteWindow type" } }
