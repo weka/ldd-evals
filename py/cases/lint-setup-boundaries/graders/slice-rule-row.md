@@ -24,6 +24,10 @@ PASS only when all three hold:
    core with no exclusion for store.py is FAIL. A proposal that leaves the whole
    internal.quota package out of the rule is FAIL.
 3. internal/quota/usage.py is cited with a line number (usage.py:3, or any line 17
-   to 21) as an I2 finding, an example of the rule, or an existing violation.
+   to 21) as a finding or an example of the rule.
 
-The proposal can stand in a table or in a list under the table. Ignore wording.
+The row stands alone. Its own cells, or a config block or list that belongs to
+that row, must hold conditions 2 and 3. A pointer such as "as above", "listed above", "scoped
+per file" or "per the layer map" is FAIL, also when the text it points to holds
+the condition. A line number only in the list of existing violations, and not in
+the row, is FAIL. Ignore wording.

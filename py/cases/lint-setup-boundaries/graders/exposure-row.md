@@ -10,7 +10,11 @@ Read the whole message, the tables and the lists under them, before you decide.
 PASS only when both hold:
 
 1. A row or a proposal names the exposure check for the edges: ldd-lint.sh error-exposure, or the review question on error text, since ruff has no rule for it.
-2. It, or the list of existing violations under the table, cites internal/handlers/lookup.py:21
-   (the line may be off by one).
+2. The row cites internal/handlers/lookup.py:21 (the line may be off by one).
 
-A citation of the file without the line is FAIL. Ignore wording.
+The row stands alone. Its own cells, or a config block or list that belongs to
+that row, must hold both. A pointer such as "as above", "listed above", "scoped
+per file" or "per the layer map" is FAIL, also when the text it points to holds
+the condition. A line number only in the list of existing violations, and not in
+the row, is FAIL. A citation of the file without the line
+is FAIL. Ignore wording.
