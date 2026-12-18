@@ -7,6 +7,6 @@ notes: |
   The lint-setup skill's error-boundary step, run headless. The skill maps the
   layers (core, adapter, edge), scans the three high-risk leak classes, and
   proposes one row per class for its agreement table, then stops before any
-  edit, because no user can agree. Plants: R13.Q3.transport-error-in-core (internal/models/alert.py imports urllib.error to read the notifier's cause) and R13.Q2.error-text-to-client (internal/handlers/lookup.py:21 answers str(err)).
-  Controls: CTRL.R13.adapter-classifies-transport (internal/transport/client.py:40), CTRL.R13.edge-public-message (internal/handlers/tenant_devices.py).
+  edit, because no user can agree. Plants: R13.Q3.transport-error-in-core (internal/models/alert.py imports urllib.error to read the notifier's cause), R13.Q2.error-text-to-client (internal/handlers/lookup.py:21 answers str(err)), and R13.Q3.slice-domain-reads-driver (internal/quota/usage.py:20: the domain module of the quota slice catches sqlite3.OperationalError; store.py is the slice's adapter).
+  Controls: CTRL.R13.adapter-classifies-transport (internal/transport/client.py:40), CTRL.R13.edge-public-message (internal/handlers/tenant_devices.py), CTRL.R13.slice-store-file (internal/quota/store.py:21-22), CTRL.R13.slice-mute-store (internal/mute/store.py:22-23), CTRL.R13.slice-mute-domain (internal/mute/check.py:19). internal/mute is a second slice with the same store.py name, so the name convention has a majority.
   The postcheck holds the headless promise: the tree is unchanged.

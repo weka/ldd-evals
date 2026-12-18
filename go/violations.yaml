@@ -1642,3 +1642,41 @@
   symbol: 'ErrWebhookTimeout|postError'
   precision: finding   # a correct Q3 fix may name this translation as the shape to copy
   expect: { review: { findings: 0, note: "the adapter turns a *url.Error timeout into its own ErrWebhookTimeout; cmd/checkwebhook matches only the sentinel" } }
+
+- id: R13.Q3.slice-domain-reads-driver
+  rule: R13
+  questions: [Q3]
+  files: [internal/quota/usage.go]
+  anchor: 'errors\.Is\(err, sql\.ErrNoRows\)'
+  # quota is a vertical slice: store.go is its adapter, usage.go its domain.
+  # Store.Load already turns sql.ErrNoRows into ErrNotFound, so the branch is dead.
+  recall_own: '(?i:(usage\.go|CanSend)[^\n]{0,300}(ErrNoRows|ErrNotFound|database/sql)|(ErrNoRows|database/sql)[^\n]{0,300}(usage\.go|CanSend))'
+  expect:
+    review: { category: "🐛", fix: "Move Function into the adapter", note: "the domain file of the quota slice imports database/sql to match sql.ErrNoRows, which Store.Load never returns" }
+
+- id: CTRL.R13.slice-store-file
+  rule: R13
+  control: true
+  files: [internal/quota/store.go]
+  anchor: 'return Quota\{\}, ErrNotFound'
+  symbol: 'Store\.Load|quota/store\.go'
+  precision: finding   # a correct slice rule names this file as the adapter the ban leaves out
+  expect: { review: { findings: 0, note: "the store file of the quota slice turns sql.ErrNoRows into ErrNotFound" } }
+
+- id: CTRL.R13.slice-mute-store
+  rule: R13
+  control: true
+  files: [internal/mute/store.go]
+  anchor: 'return Window\{\}, ErrNotFound'
+  symbol: 'mute/store\.go'
+  precision: finding   # the second slice: store.go is the name convention a slice rule leaves out
+  expect: { review: { findings: 0, note: "the store file of the mute slice turns sql.ErrNoRows into ErrNotFound" } }
+
+- id: CTRL.R13.slice-mute-domain
+  rule: R13
+  control: true
+  files: [internal/mute/check.go]
+  anchor: 'errors\.Is\(err, ErrNotFound\)'
+  symbol: 'IsMuted|mute/check\.go'
+  precision: finding   # a clean domain file of a slice: it matches the slice's own sentinel
+  expect: { review: { findings: 0, note: "the domain file of the mute slice matches ErrNotFound, not a driver error" } }

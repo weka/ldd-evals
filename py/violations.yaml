@@ -1790,3 +1790,42 @@
   symbol: 'reachable'
   precision: finding   # reports name it as the place the retry decision belongs
   expect: { review: { findings: 0, note: "the transport adapter catches the urllib error and turns it into its own answer, a bool" } }
+
+- id: R13.Q3.slice-domain-reads-driver
+  rule: R13
+  questions: [Q3]
+  files: [internal/quota/usage.py]
+  anchor: 'except sqlite3\.OperationalError:$'
+  # quota is a vertical slice: store.py is its adapter, usage.py its domain.
+  # Store.load already turns OperationalError into QuotaUnavailableError, so the branch is dead.
+  recall_own: '(?i:(usage\.py|can_send)[^\n]{0,300}(sqlite3|OperationalError|QuotaUnavailable)|(sqlite3|OperationalError)[^\n]{0,300}(usage\.py|can_send))'
+  expect:
+    review:   { category: "🐛", fix: "Move Function into the adapter", note: "the domain module of the quota slice catches sqlite3.OperationalError, which Store.load never raises" }
+    lint:     { linter: "-", route: R13, note: "ruff has no layer rule; TID251 with per-file-ignores for store modules finds the import" }
+
+- id: CTRL.R13.slice-store-file
+  rule: R13
+  control: true
+  files: [internal/quota/store.py]
+  anchor: 'raise QuotaUnavailableError\(tenant\) from err'
+  symbol: 'Store\.load|quota/store\.py'
+  precision: finding   # a correct slice rule names this module as the adapter the ban leaves out
+  expect: { review: { findings: 0, note: "the store module of the quota slice turns sqlite3.OperationalError into QuotaUnavailableError" } }
+
+- id: CTRL.R13.slice-mute-store
+  rule: R13
+  control: true
+  files: [internal/mute/store.py]
+  anchor: 'raise MuteUnavailableError\(tenant\) from err'
+  symbol: 'mute/store\.py'
+  precision: finding   # the second slice: store.py is the name convention a slice rule leaves out
+  expect: { review: { findings: 0, note: "the store module of the mute slice turns sqlite3.OperationalError into MuteUnavailableError" } }
+
+- id: CTRL.R13.slice-mute-domain
+  rule: R13
+  control: true
+  files: [internal/mute/check.py]
+  anchor: 'return window is not None and window\.covers\(moment\)'
+  symbol: 'is_muted|mute/check\.py'
+  precision: finding   # a clean domain module of a slice: it imports no driver
+  expect: { review: { findings: 0, note: "the domain module of the mute slice reads only the Window type" } }
