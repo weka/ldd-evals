@@ -47,7 +47,8 @@ TypeScript + React suite `../linter-driven-development/ts-react-linter-driven-de
 `go:run`, `py:run` and `ts-react:run` copy the cases, scaffold, postcheck helpers and fixture
 into `<plugin>/evals/`, a path the plugin repository ignores, because the
 built-in `claude plugin eval` gate expects cases below the plugin directory.
-The agent model is pinned to `MODEL` (default `claude-sonnet-5`) and every run
+The agent model is pinned to `MODEL` (default `claude-sonnet-5`), its effort level to
+`EFFORT` (default `high`; `low`, `medium`, `xhigh` and `max` also work), and every run
 carries a cost cap `CAP` in USD.
 
 Each fixture pins its tool versions. The PATH supplies only the runtimes:

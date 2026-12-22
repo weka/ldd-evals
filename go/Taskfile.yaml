@@ -50,11 +50,11 @@ tasks:
       - bash go/gen-review-graders.sh go/violations.yaml go/cases/review-full/graders
 
   run:
-    desc: Run one tier (TIER, CAP, MODEL, OUT, CASE, RESUME) against PLUGIN. Spends money.
+    desc: Run one tier (TIER, CAP, MODEL, EFFORT, OUT, CASE, RESUME) against PLUGIN. Spends money.
     deps: [':build', cases]
     cmds:
       - >-
-        bin/ldd-eval run --tag {{.TIER}} --model {{.MODEL}} --max-cost-usd {{.CAP}}
+        bin/ldd-eval run --tag {{.TIER}} --model {{.MODEL}} --effort {{.EFFORT}} --max-cost-usd {{.CAP}}
         --keep-temp --plugin-dir {{.PLUGIN}} --out {{.OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.RESUME_FLAG}} {{.EVALS_DIR}}
 
   regrade:

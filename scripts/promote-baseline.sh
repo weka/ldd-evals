@@ -6,7 +6,7 @@
 # (at any depth) into one traces.tar.zst there (git ignores it: traces can hold
 # data from the machine that ran them), writes the system temp folder as $TMPDIR,
 # records the plugin pin in plugin.json, and writes a README stub with the
-# pass-rate table pre-filled from each tier's aggregate-result.json unless the
+# agent model, effort level and pass-rate table pre-filled from each tier's aggregate-result.json unless the
 # run already has a README.
 #
 # Usage: scripts/promote-baseline.sh <run-dir> <plugin-dir> [lang]
@@ -73,6 +73,8 @@ if [[ ! -f $dest/README.md ]]; then
       tier=$(basename "$(dirname "$agg")")
       echo
       echo "## $tier"
+      echo
+      jq -r '"Agent: \([.cases[].results[] | "`\(.model)`, effort \(.effort // "not recorded")"] | unique | join("; "))."' "$agg"
       echo
       echo "| Case | Passed | Cost |"
       echo "|---|---|---|"

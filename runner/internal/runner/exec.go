@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/trace"
 )
 
@@ -48,6 +49,7 @@ type agentSpec struct {
 	Prompt             string
 	PluginDir          string
 	Model              string
+	Effort             effort.Level
 	MaxTurns           int
 	Timeout            time.Duration
 	AppendSystemPrompt string
@@ -65,6 +67,7 @@ func (s agentSpec) args() []string {
 		"--output-format", "stream-json",
 		"--verbose",
 		"--model", s.Model,
+		"--effort", string(s.Effort),
 		"--permission-mode", "bypassPermissions",
 		"--max-turns", strconv.Itoa(s.MaxTurns),
 		"--no-session-persistence",
@@ -94,6 +97,15 @@ const connectorsOffVar = "ENABLE_CLAUDEAI_MCP_SERVERS=false"
 // "Async agent launched". Cloud sessions export it; a developer's shell does not.
 const autoBackgroundVar = "CLAUDE_AUTO_BACKGROUND_TASKS"
 
+// effortLevelVar and subagentEffortVar set an effort level from the environment.
+// The first wins over --effort and over a plugin's own effort settings, the
+// second sets the level of a subagent that names none, so either would make the
+// level in result.json wrong.
+const (
+	effortLevelVar    = "CLAUDE_CODE_EFFORT_LEVEL"
+	subagentEffortVar = "CLAUDE_CODE_SUBAGENT_EFFORT"
+)
+
 // noBackgroundTasksVar turns off background shells and agents. A headless
 // run has no user to read a background task's notice: the notice starts one
 // more segment after the report, and the agent answers it, not the task.
@@ -109,18 +121,29 @@ const noInstalledPluginsVar = "LDD_INSTALLED_PLUGINS=" + os.DevNull
 // agentEnv is the environment the agent runs in: the runner's own, then
 // noInstalledPluginsVar, then the case's variables, which win over both, with
 // IS_SANDBOX=1 added (bypassPermissions is refused for root without it),
-// connectorsOffVar and noBackgroundTasksVar added, and autoBackgroundVar
+// connectorsOffVar and noBackgroundTasksVar added. The strippedVar variables are
 // removed from both, so a run measures the plugin's waiting behavior rather
-// than the host's.
+// than the host's, at the effort level the result records.
 func agentEnv(environ, caseEnv []string) []string {
 	env := make([]string, 0, len(environ)+len(caseEnv)+4)
 	for _, kv := range slices.Concat(environ, []string{noInstalledPluginsVar}, caseEnv) {
-		if strings.HasPrefix(kv, autoBackgroundVar+"=") {
+		if strippedVar(kv) {
 			continue
 		}
 		env = append(env, kv)
 	}
 	return append(env, "IS_SANDBOX=1", connectorsOffVar, noBackgroundTasksVar)
+}
+
+// strippedVar reports whether a KEY=value entry must not reach the agent.
+func strippedVar(kv string) bool {
+	name, _, _ := strings.Cut(kv, "=")
+	switch name {
+	case autoBackgroundVar, effortLevelVar, subagentEffortVar:
+		return true
+	default:
+		return false
+	}
 }
 
 // runAgent executes claude inside WorkDir with agentEnv, streaming stdout to

@@ -17,6 +17,9 @@ vars:
   GO_PLUGIN: '{{.PLUGIN | default (printf "%s/../linter-driven-development/go-linter-driven-development" .ROOT_DIR)}}'
   # Agent model. Always pinned on the command line so a baseline names it.
   MODEL: '{{.MODEL | default "claude-sonnet-5"}}'
+  # Agent effort level, pinned for the same reason. Models differ in their default
+  # level, so without the pin a change of MODEL would change the effort too.
+  EFFORT: '{{.EFFORT | default "high"}}'
   # The runner's linter, pinned like the go-mini fixture's: the same version on
   # the same Go toolchain, installed once into .bin/.
   GOLANGCI_LINT_VERSION: v2.11.4

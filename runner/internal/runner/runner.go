@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/evalcase"
 	"github.com/weka/ldd-evals/runner/internal/grade"
 	"github.com/weka/ldd-evals/runner/internal/report"
@@ -34,12 +35,17 @@ var ErrNoCases = errors.New("runner: no cases selected")
 // a run always states which plugin it measures.
 var ErrPluginDirRequired = errors.New("runner: --plugin-dir is required for run")
 
+// ErrEffortMismatch is returned by Run when --resume finds a run recorded at
+// another effort level than the one this run asks for.
+var ErrEffortMismatch = errors.New("runner: --resume would mix effort levels")
+
 // Options are the CLI flags. Zero values take the documented defaults.
 type Options struct {
 	EvalsDir   string
 	PluginDir  string    // required for Run; unused by Regrade
 	OutDir     string    // default: <EvalsDir>/results/<timestamp>
 	Model      string    // default: the case's model, else claude-sonnet-5
+	Effort     string    // default: the case's effort, else effort.Default
 	JudgeModel string    // default: claude-haiku-4-5
 	CaseGlob   string    // path.Match glob over case names; empty = all
 	Tag        string    // keep only cases with this tag; empty = all
@@ -59,6 +65,7 @@ type Runner struct {
 	// suite; Run makes it and removes it when the run ends.
 	agentPlugin string
 	cases       []evalcase.Case
+	effort      effort.Level // from Options.Effort; zero = not given
 	judge       grade.Judge
 	budget      report.Budget
 	threshold   report.Threshold
@@ -71,6 +78,10 @@ func New(opts Options) (*Runner, error) {
 	opts, err := resolveOptions(opts)
 	if err != nil {
 		return nil, err
+	}
+	level, err := effort.Parse(opts.Effort)
+	if err != nil {
+		return nil, fmt.Errorf("runner: %w", err)
 	}
 	judge, err := grade.NewJudge(opts.JudgeModel)
 	if err != nil {
@@ -88,7 +99,7 @@ func New(opts Options) (*Runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Runner{opts: opts, cases: cases, judge: judge, budget: budget, threshold: threshold, progress: opts.Progress}, nil
+	return &Runner{opts: opts, cases: cases, effort: level, judge: judge, budget: budget, threshold: threshold, progress: opts.Progress}, nil
 }
 
 func resolveOptions(opts Options) (Options, error) {
@@ -210,6 +221,9 @@ func (r *Runner) Run(ctx context.Context) (report.Aggregate, error) {
 	if r.opts.PluginDir == "" {
 		return report.Aggregate{}, ErrPluginDirRequired
 	}
+	if err := r.checkResumedEffort(); err != nil {
+		return report.Aggregate{}, err
+	}
 	if err := os.MkdirAll(r.opts.OutDir, dirPerm); err != nil {
 		return report.Aggregate{}, fmt.Errorf("runner: out dir: %w", err)
 	}
@@ -304,6 +318,49 @@ func (r *Runner) modelFor(c evalcase.Case) string {
 	}
 }
 
+func (r *Runner) effortFor(c evalcase.Case) effort.Level {
+	switch {
+	case r.effort != "":
+		return r.effort
+	case c.Effort != "":
+		return c.Effort
+	default:
+		return effort.Default
+	}
+}
+
+// checkResumedEffort fails a resume when a selected case has a run recorded at
+// another effort level, before any agent spends money. A result with no
+// recorded level fails too: the level it ran at is unknown.
+func (r *Runner) checkResumedEffort() error {
+	if !r.opts.Resume {
+		return nil
+	}
+	for _, c := range r.cases {
+		runDirs, err := recordedRuns(filepath.Join(r.opts.OutDir, c.Name))
+		if err != nil {
+			return err
+		}
+		if err := checkRecordedEffort(runDirs, r.effortFor(c)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkRecordedEffort(runDirs []string, want effort.Level) error {
+	for _, dir := range runDirs {
+		prev, err := report.ReadRunResult(filepath.Join(dir, "result.json"))
+		if err != nil {
+			return fmt.Errorf("runner: resume: %w", err)
+		}
+		if prev.Effort != want {
+			return fmt.Errorf("%w: %s (effort: %s), this run asks for %s; use the recorded level or a new --out", ErrEffortMismatch, dir, prev.Effort, want)
+		}
+	}
+	return nil
+}
+
 // runEnv is the per-run working set.
 type runEnv struct {
 	caseDef evalcase.Case
@@ -338,7 +395,7 @@ func (r *Runner) runOnce(ctx context.Context, c evalcase.Case, i int) (report.Ru
 	if err != nil {
 		return report.RunResult{}, fmt.Errorf("runner: temp dir: %w", err)
 	}
-	res := report.RunResult{Case: c.Name, Run: i, Model: r.modelFor(c)}
+	res := report.RunResult{Case: c.Name, Run: i, Model: r.modelFor(c), Effort: r.effortFor(c)}
 	if r.opts.KeepTemp {
 		res.ScaffoldDir = work
 	} else {
@@ -359,7 +416,7 @@ func (r *Runner) execute(ctx context.Context, env runEnv, res report.RunResult) 
 		return res
 	}
 	tr, err := runAgent(ctx, agentSpec{
-		Prompt: env.caseDef.Prompt, PluginDir: r.agentPlugin, Model: res.Model,
+		Prompt: env.caseDef.Prompt, PluginDir: r.agentPlugin, Model: res.Model, Effort: res.Effort,
 		MaxTurns: env.caseDef.MaxTurns, Timeout: env.caseDef.Timeout,
 		AppendSystemPrompt: env.caseDef.AppendSystemPrompt, AllowedTools: env.caseDef.AllowedTools,
 		WorkDir: env.work, OutDir: env.outDir, Env: env.caseDef.Env,
