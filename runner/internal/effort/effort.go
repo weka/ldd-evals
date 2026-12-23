@@ -22,9 +22,9 @@ const (
 	Max    Level = "max"
 )
 
-// Default is the level of a run that chooses none: the default of
-// claude-sonnet-5, which the baselines recorded without a level ran on.
-const Default = High
+// Default is the level of a run that chooses none: claude's own default for
+// the runner's default model.
+const Default = Medium
 
 // levelVar and subagentLevelVar set an effort level from the environment. The
 // first wins over --effort and over a plugin's own effort settings, the second

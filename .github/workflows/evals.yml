@@ -25,7 +25,7 @@ on:
       effort:
         description: agent effort level
         required: true
-        default: high
+        default: medium
         type: choice
         options: [low, medium, high, xhigh, max]
       cost_cap_usd:
@@ -48,6 +48,8 @@ permissions:
 
 env:
   GO_VERSION: "1.24"
+  # The agent and the judge run on this version. Another version can change a result.
+  CLAUDE_CODE_VERSION: "2.1.356"
 
 jobs:
   # Free checks on every pull request: the runner builds, tests and lints, the
@@ -171,7 +173,7 @@ jobs:
           uv tool install mypy --with pytest
           uv tool install pytest
       - name: install the Claude Code CLI
-        run: npm install -g @anthropic-ai/claude-code
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
       - name: run the tier
         working-directory: ldd-evals
         env:
