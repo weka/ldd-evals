@@ -339,7 +339,7 @@ func TestRunner_EffortPrecedence(t *testing.T) {
 	}{
 		{name: "flag over case", front: "effort: low\n", flag: "max", want: effort.Max},
 		{name: "case over default", front: "effort: low\n", want: effort.Low},
-		{name: "default", want: effort.High},
+		{name: "default", want: effort.Medium},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

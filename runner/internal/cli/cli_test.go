@@ -137,7 +137,7 @@ func assertTwoToolsRun(t *testing.T, outDir, suite string) {
 	if err != nil {
 		t.Fatalf("ReadRunResult: %v", err)
 	}
-	if res.Case != "two-tools" || res.Run != 1 || res.Model != "claude-sonnet-5" || res.Effort != "high" || !res.Passed || res.Error != "" {
+	if res.Case != "two-tools" || res.Run != 1 || res.Model != "claude-sonnet-5-6" || res.Effort != "medium" || !res.Passed || res.Error != "" {
 		t.Errorf("result header = %+v", res)
 	}
 	if res.CostUSD != 0.0123 || !near(res.JudgeCostUSD, 0.002) || res.DurationMS != 1234 || res.NumTurns != 4 {
@@ -211,8 +211,8 @@ func assertAgentArgs(t *testing.T, argsOut, suite string) {
 		"--plugin-dir", plugin,
 		"--output-format", "stream-json",
 		"--verbose",
-		"--model", "claude-sonnet-5",
-		"--effort", "high",
+		"--model", "claude-sonnet-5-6",
+		"--effort", "medium",
 		"--permission-mode", "bypassPermissions",
 		"--max-turns", "5",
 		"--no-session-persistence",

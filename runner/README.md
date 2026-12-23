@@ -20,8 +20,8 @@ Every run spends real money. Smoke first:
 | `--case` | all | `path.Match` glob over case names |
 | `--tag` | all | keep only cases carrying the tag (`cheap`, `medium`, `expensive`, ...) |
 | `--runs` | case `runs` (3) | runs per case |
-| `--model` | case `model`, else `claude-sonnet-5` | agent model; always pinned on the command line |
-| `--effort` | case `effort`, else `high` | agent effort level: `low`, `medium`, `high`, `xhigh` or `max`; always pinned on the command line and recorded as `effort` in result.json |
+| `--model` | case `model`, else `claude-sonnet-5-6` | agent model; always pinned on the command line |
+| `--effort` | case `effort`, else `medium` | agent effort level: `low`, `medium`, `high`, `xhigh` or `max`; always pinned on the command line and recorded as `effort` in result.json |
 | `--judge-model` | `claude-haiku-5-5` | model for `llm` graders; always runs at effort `medium` |
 | `--plugin-dir` | required for `run` | the plugin a run measures; the agent gets a temp copy of it without the evals directory, so it cannot read the graders. The scaffold's `.bin` directory goes first on the agent's `PATH` |
 | `--keep-temp` | off | keep scaffold dirs; path recorded as `scaffold_dir` in result.json |
@@ -54,7 +54,8 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
   so a suite that names nothing grades exactly as before. A directory path that ends in `/...` also covers the
   subdirectories, for a concept that a refactor may move into a subpackage.
 - The effort level is pinned because models differ in their default: `high` for `claude-sonnet-5`, `medium` for
-  Sonnet 5.6 and Opus 5.6. The default here is `high`, so a change of model alone changes only the model. A level name
+  Sonnet 5.6 and Opus 5.6. The default here is `medium` for every
+  model, so a change of model alone changes only the model. A level name
   does not stand for the same amount of reasoning on two models. result.json records the level the runner asked for:
   an organization's effort cap can lower it, and a skill or subagent that sets its own `effort` runs at that. A
   result without `effort` was recorded before the runner pinned it. The judge runs at `medium` on every

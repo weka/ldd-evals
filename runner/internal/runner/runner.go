@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	defaultModel = "claude-sonnet-5"
+	defaultModel = "claude-sonnet-5-6"
 	dirPerm      = 0o755
 )
 
@@ -43,7 +43,7 @@ type Options struct {
 	EvalsDir   string
 	PluginDir  string    // required for Run; unused by Regrade
 	OutDir     string    // default: <EvalsDir>/results/<timestamp>
-	Model      string    // default: the case's model, else claude-sonnet-5
+	Model      string    // default: the case's model, else claude-sonnet-5-6
 	Effort     string    // default: the case's effort, else effort.Default
 	JudgeModel string    // default: grade.DefaultJudgeModel
 	CaseGlob   string    // path.Match glob over case names; empty = all
