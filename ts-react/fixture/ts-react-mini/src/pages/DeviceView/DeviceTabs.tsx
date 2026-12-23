@@ -1,3 +1,4 @@
+import { ApiError, HttpStatus } from '../../services/apiClient'
 import { type Cluster } from '../../types/cluster'
 import { type Device } from '../../types/device'
 import { AlertsTab } from './tabs/AlertsTab'
@@ -33,5 +34,7 @@ export function DeviceTabs({ tab, device, cluster, tenantId, clusterId }: Readon
       return <AlertsTab device={device} />
     case 'snapshots':
       return <SnapshotsTab deviceId={device.id} />
+    default:
+      throw new ApiError(HttpStatus.NotFound, `no tab "${String(tab)}"`)
   }
 }

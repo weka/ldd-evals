@@ -82,6 +82,20 @@ func (p Plan) Open(t time.Time) bool {
 	return slices.ContainsFunc(p.windows, func(w Window) bool { return w.Contains(t) })
 }
 
+// Earliest returns the window that opens first in the day.
+func (p Plan) Earliest() (Window, error) {
+	if len(p.windows) == 0 {
+		return Window{}, errors.New("plan: no windows to choose from")
+	}
+	first := p.windows[0]
+	for _, w := range p.windows[1:] {
+		if w.start < first.start {
+			first = w
+		}
+	}
+	return first, nil
+}
+
 // Windows returns the plan's windows. Callers get their own copy: the plan is
 // shared by the scheduler and the status page, and neither may edit it.
 func (p Plan) Windows() []Window {

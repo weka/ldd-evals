@@ -1,0 +1,12 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ../scaffold/default.sh
+postcheck: ./postcheck.sh
+tier: cheap
+notes: |
+  The lint-setup skill's error-boundary step, run headless. The skill maps the
+  layers (core, adapter, edge), scans the three high-risk leak classes, and
+  proposes one row per class for its agreement table, then stops before any
+  edit, because no user can agree. Plants: R13.Q3.transport-error-in-core (internal/models/alert.go:16-22 imports net/url to errors.As a *url.Error and returns Timeout()), R13.Q2.error-text-to-client (internal/handlers/heartbeat.go:40 answers err.Error()), and R13.Q3.slice-domain-reads-driver (internal/quota/usage.go:19: the domain file of the quota slice matches sql.ErrNoRows; store.go is the slice's adapter).
+  Controls: CTRL.R13.adapter-classifies-transport (internal/transport/webhook.go:54-60), CTRL.R13.edge-public-message (internal/snapshot/http.go:22,27), CTRL.R13.adapter-translation (internal/snapshot/repository.go:66), CTRL.R13.slice-store-file (internal/quota/store.go:26-28), CTRL.R13.slice-mute-store (internal/mute/store.go:26-28), CTRL.R13.slice-mute-domain (internal/mute/check.go:19). internal/mute is a second slice with the same store.go name, so the name convention has a majority.
+  The postcheck holds the headless promise: the tree is unchanged.

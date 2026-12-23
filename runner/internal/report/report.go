@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/grade"
 )
 
@@ -27,6 +28,7 @@ type RunResult struct {
 	Case         string          `json:"case"`
 	Run          int             `json:"run"`
 	Model        string          `json:"model"`
+	Effort       effort.Level    `json:"effort,omitempty"` // the --effort asked for; absent from results recorded before the runner pinned it
 	Passed       bool            `json:"passed"`
 	Graders      []grade.Outcome `json:"graders"`
 	CostUSD      float64         `json:"cost_usd"`

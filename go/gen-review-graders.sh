@@ -25,9 +25,10 @@
 #                      header: reports write `CLUSTER: Status`, `CLUSTER:
 #                      Device.Status` and `**Clusters**` followed by
 #                      `- **Device.Status** — R1, R11` alike.
-#                      An entry may carry `cluster_match: '<ERE>'` to replace
-#                      that default when reports spell the cluster in more
-#                      than one way.
+#                      An entry may carry `cluster_names: '<ERE>'` to replace
+#                      only the names in that default, when reports title the
+#                      cluster by another name (its type, its package), or
+#                      `cluster_match: '<ERE>'` to replace the whole pattern.
 #   precision-<id>.md  one per control WITHOUT `mention_ok: true`: the control's
 #                      `symbol:` regex must not appear anywhere in the report.
 #                      A control that a correct report legitimately mentions
@@ -46,6 +47,15 @@
 #                      docstring in the same file) is that rule's business. A row
 #                      that leaves the rule id to its section header escapes this
 #                      grader, so the mode is lenient by design.
+#                      `precision: lead` is stricter about place: the grader
+#                      fails only when a control file is the first location of
+#                      a row naming the rule, so a finding on another file may
+#                      cite the control as the owner it defers to.
+#                      `precision_match: '<ERE>'` replaces the pattern, for a
+#                      control whose file or symbol a correct report also names
+#                      for another finding: the pattern then describes the false
+#                      positive itself, usually a row that names the rule and
+#                      the symbol together.
 #
 # Usage: gen-review-graders.sh [violations.yaml] [graders-dir]
 # Re-runnable: previously generated recall-/cluster-/precision- files are
@@ -62,17 +72,18 @@ find "$out" -maxdepth 1 -type f \( -name 'recall-*.md' -o -name 'cluster-*.md' -
 
 # One record per entry, fields joined by the ASCII unit separator (\x1f) — a
 # non-whitespace IFS keeps empty fields in place, where tabs would collapse:
-#   id  control  basenames(space-sep)  has_review  cluster  symbol  mention_ok  cluster_match  recall_match  precision_mode  rule  recall_own
+#   id  control  basenames(space-sep)  has_review  cluster  symbol  mention_ok  cluster_match  recall_match  precision_mode  rule  recall_own  cluster_names  precision_match
 records=$(awk '
   function flush() {
-    if (id != "") printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", id, control, files, review, cluster, symbol, mok, cmatch, rmatch, pmode, rule, rown
-    id = ""; control = "false"; files = ""; review = "0"; cluster = ""; symbol = ""; mok = "false"; cmatch = ""; rmatch = ""; pmode = "mention"; rule = ""; rown = ""
+    if (id != "") printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", id, control, files, review, cluster, symbol, mok, cmatch, rmatch, pmode, rule, rown, cnames, pmatch
+    id = ""; control = "false"; files = ""; review = "0"; cluster = ""; symbol = ""; mok = "false"; cmatch = ""; rmatch = ""; pmode = "mention"; rule = ""; rown = ""; cnames = ""; pmatch = ""
   }
   /^- id:[[:space:]]*/ { flush(); id = $0; sub(/^- id:[[:space:]]*/, "", id); sub(/[[:space:]].*$/, "", id); next }
   id == "" { next }
   /^[[:space:]]+control:[[:space:]]*true/ { control = "true"; next }
   /^[[:space:]]+mention_ok:[[:space:]]*true/ { mok = "true"; next }
   /^[[:space:]]+precision:[[:space:]]*finding/ { pmode = "finding"; next }
+  /^[[:space:]]+precision:[[:space:]]*lead/ { pmode = "lead"; next }
   /^[[:space:]]+rule:[[:space:]]*/ { rule = $0; sub(/^[[:space:]]+rule:[[:space:]]*/, "", rule); sub(/[[:space:]].*$/, "", rule); next }
   /^[[:space:]]+files:[[:space:]]*\[/ {
     f = $0; sub(/^[[:space:]]+files:[[:space:]]*\[/, "", f); sub(/\].*$/, "", f)
@@ -92,6 +103,12 @@ records=$(awk '
   /^[[:space:]]+recall_own:[[:space:]]*'\''/ {
     rown = $0; sub(/^[[:space:]]+recall_own:[[:space:]]*'\''/, "", rown); sub(/'\''[[:space:]]*(#.*)?$/, "", rown); next
   }
+  /^[[:space:]]+cluster_names:[[:space:]]*'\''/ {
+    cnames = $0; sub(/^[[:space:]]+cluster_names:[[:space:]]*'\''/, "", cnames); sub(/'\''[[:space:]]*(#.*)?$/, "", cnames); next
+  }
+  /^[[:space:]]+precision_match:[[:space:]]*'\''/ {
+    pmatch = $0; sub(/^[[:space:]]+precision_match:[[:space:]]*'\''/, "", pmatch); sub(/'\''[[:space:]]*(#.*)?$/, "", pmatch); next
+  }
   /^[[:space:]]+review:/ || /^[[:space:]]+expect:[[:space:]]*\{[[:space:]]*review/ {
     review = "1"
     if (match($0, /cluster: "[^"]+"/)) { cluster = substr($0, RSTART + 10, RLENGTH - 11) }
@@ -106,10 +123,10 @@ escape_re() { printf '%s' "$1" | sed -e 's/[.[\*^$+?(){}|\\]/\\&/g'; }
 slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | sed -e 's/[^a-z0-9]+/-/g' -e 's/[^a-z0-9]/-/g' -e 's/^-//' -e 's/-$//'; }
 
 declare -A recall_ids recall_first recall_match
-declare -A clusters cluster_match
+declare -A clusters cluster_match cluster_names
 n_recall=0 n_cluster=0 n_precision=0 missing_symbol=0
 
-while IFS=$'\x1f' read -r id control files review cluster symbol mok cmatch rmatch pmode rule rown; do
+while IFS=$'\x1f' read -r id control files review cluster symbol mok cmatch rmatch pmode rule rown cnames pmatch; do
   [[ -n "$id" ]] || continue
   if [[ "$control" == "true" ]]; then
     [[ "$mok" == "true" ]] && continue
@@ -118,7 +135,21 @@ while IFS=$'\x1f' read -r id control files review cluster symbol mok cmatch rmat
       missing_symbol=1
       continue
     fi
-    if [[ "$pmode" == "finding" ]]; then
+    if [[ -n "$pmatch" ]]; then
+      pattern="$pmatch"
+      note="# control $id: healthy code that must draw no finding. A correct report may
+# name its file or its symbol for another reason; it fails only on the false
+# positive that precision_match describes."
+    elif [[ "$pmode" == "lead" ]]; then
+      # Like finding, but only the row's first location counts: a correct finding
+      # elsewhere may cite the control as the owner it defers to.
+      pat=""
+      for b in $files; do pat="${pat}${pat:+|}$(escape_re "$b")"; done
+      pattern="(?m)^[ \t]*(?:[-*]|\|)?[ \t]*\x60?(?:[A-Za-z0-9_./-]*/)?(?:$pat):[0-9][^\n|]*\|[^\n|]*\b$rule\b"
+      note="# control $id: healthy code that must draw no finding. It fails only when
+# one of its files is the first location of a row that names $rule; a finding
+# elsewhere may cite it as the owner it defers to (precision: lead)."
+    elif [[ "$pmode" == "finding" ]]; then
       # A finding location is file.py:NN (or file.go:NN) in the first column of a
       # row whose second column names the control's rule. The character class in
       # front keeps test_tenant.py from matching tenant.py.
@@ -176,6 +207,7 @@ EOF
   if [[ -n "$cluster" ]]; then
     clusters[$cluster]="${clusters[$cluster]:-}${clusters[$cluster]:+, }$id"
     [[ -n "$cmatch" ]] && cluster_match[$cluster]="$cmatch"
+    [[ -n "$cnames" ]] && cluster_names[$cluster]="$cnames"
   fi
 done <<< "$records"
 
@@ -212,6 +244,11 @@ for anchor in "${!clusters[@]}"; do
   else
     names="$esc"
   fi
+  named="by the anchor or its last segment"
+  if [[ -n "${cluster_names[$anchor]:-}" ]]; then
+    names="(${cluster_names[$anchor]})"
+    named="by a name that cluster_names lists"
+  fi
   # Default: the anchor on a line that carries the word "cluster" (CLUSTER: \`Device.Status\`),
   # or at the start of a bullet within eight lines below a "cluster(s)" header
   # (**Clusters** followed by "- **Device.Status** — R1, R11"). The anchor is
@@ -222,7 +259,7 @@ for anchor in "${!clusters[@]}"; do
   cat > "$out/cluster-$s.md" <<EOF
 ---
 # cluster: ≥2 hunters converge on "$anchor"; the report must render a
-# 🔗 CLUSTER entry naming it (by the anchor or its last segment).
+# 🔗 CLUSTER entry naming it ($named).
 # members: ${clusters[$anchor]}
 type: regex
 pattern: '$pattern'

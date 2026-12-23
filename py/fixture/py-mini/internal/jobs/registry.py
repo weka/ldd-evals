@@ -47,6 +47,7 @@ def sync(repo: DeviceRepository, job: Job) -> None:
     try:
         d = repo.get(job.tenant, str(device_id))
     except NotFoundError as err:
+        _LOG.error("jobs: sync %s: %s", job.id, err)
         raise LookupError(f"jobs: sync {job.id}: {err}") from err
     region = DEFAULT_REGION
     if isinstance(job.settings.get("region"), str) and job.settings["region"]:

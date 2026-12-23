@@ -8,6 +8,13 @@ import { type Snapshot } from '../types/snapshot'
 export function useSnapshots(deviceId: string): UseQueryResult<Snapshot[]> {
   return useQuery({
     queryKey: ['snapshots', deviceId],
-    queryFn: ({ signal }) => fetchSnapshots(apiClient, deviceId, signal)
+    queryFn: async ({ signal }) => {
+      try {
+        return await fetchSnapshots(apiClient, deviceId, signal)
+      } catch (err) {
+        console.error('snapshots: fetch failed', err)
+        throw err
+      }
+    }
   })
 }

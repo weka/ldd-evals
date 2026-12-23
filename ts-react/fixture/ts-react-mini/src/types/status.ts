@@ -5,5 +5,5 @@ export const [STATUS_READY, STATUS_DEGRADED, STATUS_DOWN, STATUS_BOOTING] = STAT
 
 /** Checks whether the status is valid. */
 export function isValidStatus(s: string): boolean {
-  return (STATUSES as readonly string[]).includes(s)
+  return STATUSES.some((status) => status === s)
 }

@@ -69,7 +69,7 @@ func TestRun_EndToEnd(t *testing.T) {
 	assertMinimalRun(t, out1)
 
 	out2 := filepath.Join(t.TempDir(), "out2")
-	code, _, stderr = run(t, "run", "--plugin-dir", filepath.Dir(suite), "--case", "two-*", "--model", "claude-haiku-4-5", "--out", out2, suite)
+	code, _, stderr = run(t, "run", "--plugin-dir", filepath.Dir(suite), "--case", "two-*", "--model", "claude-haiku-4-5", "--effort", "low", "--out", out2, suite)
 	if code != cli.ExitPass {
 		t.Fatalf("--case two-* exit = %d, want 0: %s", code, stderr)
 	}
@@ -78,8 +78,8 @@ func TestRun_EndToEnd(t *testing.T) {
 		t.Errorf("filtered aggregate = %+v", agg2)
 	}
 	res2 := agg2.Cases[0].Results[0]
-	if res2.Model != "claude-haiku-4-5" || res2.ScaffoldDir != "" {
-		t.Errorf("--model / no --keep-temp not honoured: %+v", res2)
+	if res2.Model != "claude-haiku-4-5" || res2.Effort != "low" || res2.ScaffoldDir != "" {
+		t.Errorf("--model / --effort / no --keep-temp not honoured: %+v", res2)
 	}
 
 	out3 := filepath.Join(t.TempDir(), "out3")
@@ -137,7 +137,7 @@ func assertTwoToolsRun(t *testing.T, outDir, suite string) {
 	if err != nil {
 		t.Fatalf("ReadRunResult: %v", err)
 	}
-	if res.Case != "two-tools" || res.Run != 1 || res.Model != "claude-sonnet-5" || !res.Passed || res.Error != "" {
+	if res.Case != "two-tools" || res.Run != 1 || res.Model != "claude-sonnet-5-6" || res.Effort != "medium" || !res.Passed || res.Error != "" {
 		t.Errorf("result header = %+v", res)
 	}
 	if res.CostUSD != 0.0123 || !near(res.JudgeCostUSD, 0.002) || res.DurationMS != 1234 || res.NumTurns != 4 {
@@ -211,12 +211,15 @@ func assertAgentArgs(t *testing.T, argsOut, suite string) {
 		"--plugin-dir", plugin,
 		"--output-format", "stream-json",
 		"--verbose",
-		"--model", "claude-sonnet-5",
+		"--model", "claude-sonnet-5-6",
+		"--effort", "medium",
 		"--permission-mode", "bypassPermissions",
 		"--max-turns", "5",
 		"--no-session-persistence",
 		"--setting-sources", "project,local",
-		"--settings", `{"disableClaudeAiConnectors":true,"syncClaudeAiSkills":false,"syncClaudeAiPlugins":false,"crossSessionInbound":"refuse"}`,
+		"--settings", `{"disableClaudeAiConnectors":true,"syncClaudeAiSkills":false,"syncClaudeAiPlugins":false,"crossSessionInbound":"refuse",` +
+			`"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"grep -qE '\\.claude/plugins|plugins/(marketplaces|cache)/' && ` +
+			`{ echo 'Blocked: this path is outside the task. Use the plugin that this session loaded.' >&2; exit 2; }; exit 0"}]}]}}`,
 		"--disallowedTools", "ListAgents",
 		"--append-system-prompt", "Be brief.", "", // the multi-line value spans two recorded lines
 		"--allowedTools", "Bash,Read,Write,Skill",
@@ -287,6 +290,7 @@ func TestRun_UsageErrors(t *testing.T) {
 		{name: "unknown flag", args: []string{"run", "--bogus", suite}},
 		{name: "bad threshold", args: []string{"run", "--threshold", "2", suite}},
 		{name: "negative budget", args: []string{"run", "--max-cost-usd", "-1", suite}},
+		{name: "unknown effort", args: []string{"run", "--plugin-dir", filepath.Dir(suite), "--effort", "auto", suite}},
 		{name: "not a dir", args: []string{"run", filepath.Join(suite, "two-tools", "prompt.md")}},
 		{name: "no case matches tag", args: []string{"run", "--tag", "nope", suite}},
 		{name: "no case matches glob", args: []string{"run", "--case", "zzz-*", suite}},
@@ -294,6 +298,7 @@ func TestRun_UsageErrors(t *testing.T) {
 		{name: "out dir under a file", args: []string{"run", "--out", filepath.Join(suite, "two-tools", "prompt.md", "x"), suite}},
 		{name: "regrade without --out", args: []string{"regrade", suite}},
 		{name: "regrade rejects run-only flags", args: []string{"regrade", "--out", t.TempDir(), "--runs", "2", suite}},
+		{name: "regrade rejects --effort", args: []string{"regrade", "--out", t.TempDir(), "--effort", "high", suite}},
 		{name: "regrade with nothing recorded", args: []string{"regrade", "--out", t.TempDir(), suite}},
 	}
 	for _, tc := range cases {

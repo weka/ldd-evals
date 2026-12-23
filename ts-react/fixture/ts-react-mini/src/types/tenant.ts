@@ -12,6 +12,11 @@ export type Tenant = string & { readonly __brand: 'Tenant' }
 
 /** Validates a raw tenant identifier once, at the boundary. */
 export function parseTenant(raw: string): Tenant {
+  assertTenant(raw)
+  return raw
+}
+
+function assertTenant(raw: string): asserts raw is Tenant {
   if (!raw) {
     throw new Error('tenant: empty')
   }
@@ -21,5 +26,4 @@ export function parseTenant(raw: string): Tenant {
   if (!TENANT_CHARS.test(raw)) {
     throw new Error(`tenant "${raw}": want lowercase letters, digits, or '-'`)
   }
-  return raw as Tenant
 }

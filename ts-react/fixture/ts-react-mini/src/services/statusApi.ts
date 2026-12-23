@@ -1,3 +1,4 @@
+import { AppError, type ErrorKind } from '../errors/appError'
 import { type ApiClient, ApiError, HttpStatus } from './apiClient'
 
 /** The counts the fleet status line carries. */
@@ -32,7 +33,31 @@ export function parseStatusLine(line: string): FleetStatus {
   return counts as FleetStatus
 }
 
-/** Reads the fleet status line. */
+/**
+ * Reads the fleet status line. A failed call throws an AppError that keeps the
+ * original as its cause; a cancelled call throws the abort unchanged.
+ */
 export async function fetchStatus(client: ApiClient, signal?: AbortSignal): Promise<FleetStatus> {
-  return parseStatusLine(await client.text('/status', { signal }))
+  try {
+    return parseStatusLine(await client.text('/status', { signal }))
+  } catch (cause) {
+    if (signal?.aborted) {
+      throw cause
+    }
+    throw new AppError(kindOf(cause), 'GET /status failed', { cause })
+  }
+}
+
+function kindOf(cause: unknown): ErrorKind {
+  if (!(cause instanceof ApiError)) {
+    return 'unavailable'
+  }
+  switch (cause.status) {
+    case HttpStatus.NotFound:
+      return 'not-found'
+    case HttpStatus.BadRequest:
+      return 'invalid'
+    default:
+      return 'unavailable'
+  }
 }

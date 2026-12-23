@@ -9,7 +9,7 @@
 13 ./internal/report/test_report.py
 53 ./internal/services/test_service.py
 9 ./internal/snapshot/test_schedule.py
-7 ./internal/snapshot/test_scheduler.py
+9 ./internal/snapshot/test_scheduler.py
 3 ./internal/tagfilter/test_filter.py
 1 ./internal/tagfilter/test_split.py
 7 ./internal/test_utils.py

@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { App } from './App'
 import { CONFIG, load } from './config/env'
 import { CustomerProvider } from './context/CustomerContext'
 import { type Services, ServicesProvider } from './context/ServicesContext'
+import { reportQueryError } from './errors/publicMessage'
 import { ApiClient } from './services/apiClient'
 import { Cache } from './services/cache'
 import { ApiDeviceRepository } from './services/deviceRepository'
@@ -25,6 +26,7 @@ const JITTER_MAX_MS = 20
 load()
 
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: reportQueryError }),
   defaultOptions: { queries: { staleTime: CONFIG.pollMs } }
 })
 setQueryClient(queryClient)

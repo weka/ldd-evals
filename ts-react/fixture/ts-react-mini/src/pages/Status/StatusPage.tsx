@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { RequireWrite } from '../../components/RequireWrite/RequireWrite'
 import { CONFIG } from '../../config/env'
 import { useServices } from '../../context/ServicesContext'
+import { publicMessage } from '../../errors/publicMessage'
 import { widgets } from '../../hooks/registry'
 import { useDevices } from '../../hooks/useDevices'
 import { apiClient } from '../../services/apiClient'
@@ -76,6 +77,7 @@ export function StatusPage() {
           {status.data.degraded} down={status.data.down} other={status.data.other}
         </p>
       ) : null}
+      {status.isError ? <p role='alert'>{publicMessage(status.error)}</p> : null}
       <p className={styles.line}>
         console: devices={rows.length} ready={counts.ready} degraded={counts.degraded} down=
         {counts.down} other={counts.other}

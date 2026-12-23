@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/weka/ldd-evals/runner/internal/grade"
 	"github.com/weka/ldd-evals/runner/internal/runner"
 )
 
@@ -109,13 +110,14 @@ func parseFlags(cmd string, args []string, stdout, stderr io.Writer) (runner.Opt
 	var opts runner.Options
 	fs.StringVar(&opts.CaseGlob, "case", "", "only cases whose name matches this glob")
 	fs.StringVar(&opts.Tag, "tag", "", "only cases carrying this tag")
-	fs.StringVar(&opts.JudgeModel, "judge-model", "claude-haiku-4-5", "model for llm graders")
+	fs.StringVar(&opts.JudgeModel, "judge-model", grade.DefaultJudgeModel, "model for llm graders")
 	fs.StringVar(&opts.PluginDir, "plugin-dir", "", "plugin root passed to claude --plugin-dir (required for run)")
 	fs.StringVar(&opts.OutDir, "out", "", "output dir (run: default <evals-dir>/results/<timestamp>; regrade: required, a previous run)")
 	fs.Float64Var(&opts.Threshold, "threshold", 1.0, "per-case pass rate required for exit 0")
 	if cmd == "run" {
 		fs.IntVar(&opts.Runs, "runs", 0, "runs per case (0 = the case's own runs)")
-		fs.StringVar(&opts.Model, "model", "", "agent model; overrides the case's model (default: case model, else claude-sonnet-5)")
+		fs.StringVar(&opts.Model, "model", "", "agent model; overrides the case's model (default: case model, else claude-sonnet-5-6)")
+		fs.StringVar(&opts.Effort, "effort", "", "agent effort level: low, medium, high, xhigh or max; overrides the case's effort (default: case effort, else medium)")
 		fs.BoolVar(&opts.KeepTemp, "keep-temp", false, "keep the scaffold dirs (path recorded in result.json)")
 		fs.BoolVar(&opts.Resume, "resume", false, "reuse runs under --out that already have a result.json; run only the rest")
 		fs.Float64Var(&opts.MaxCostUSD, "max-cost-usd", 0, "abort with exit 2 once cumulative cost exceeds this (0 = unlimited)")

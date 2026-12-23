@@ -14,7 +14,12 @@ _LOG = logging.getLogger("svc.check_webhook")
 def main() -> None:
     """Parse the flags and run the check; exit 1 when the webhook refuses the POST."""
     parser = argparse.ArgumentParser(description="check the alert webhook")
-    parser.add_argument("--config", default="webhook.conf", help="path of the webhook config file")
+    parser.add_argument(
+        "--config",
+        default="webhook.conf",
+        help="path of the webhook config file; $VAR references in it are read from the"
+        " environment, so the hook's token is not written in the file",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     try:

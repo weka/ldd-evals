@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/report"
 	"github.com/weka/ldd-evals/runner/internal/runner"
 )
@@ -299,6 +300,7 @@ func TestNew_Error(t *testing.T) {
 		{name: "evals dir is a file", opts: runner.Options{EvalsDir: filepath.Join(evalsDir, "probe", "prompt.md")}},
 		{name: "bad threshold", opts: runner.Options{EvalsDir: evalsDir, Threshold: 1.5}, wantErr: report.ErrBadThreshold},
 		{name: "bad budget", opts: runner.Options{EvalsDir: evalsDir, MaxCostUSD: -1}, wantErr: report.ErrBadBudget},
+		{name: "bad effort", opts: runner.Options{EvalsDir: evalsDir, Effort: "ultracode"}, wantErr: effort.ErrUnknownLevel},
 		{name: "no case for tag", opts: runner.Options{EvalsDir: evalsDir, Tag: "expensive"}, wantErr: runner.ErrNoCases},
 		{name: "malformed glob", opts: runner.Options{EvalsDir: evalsDir, CaseGlob: "["}},
 	}
@@ -319,13 +321,67 @@ func TestNew_Error(t *testing.T) {
 func TestRunner_AgentDoesNotInheritAutoBackground(t *testing.T) {
 	t.Setenv("CLAUDE_AUTO_BACKGROUND_TASKS", "true")
 	t.Setenv("ENABLE_CLAUDEAI_MCP_SERVERS", "true")
-	fakeClaude(t, "#!/bin/bash\necho \"autobg=${CLAUDE_AUTO_BACKGROUND_TASKS-unset} sandbox=${IS_SANDBOX-unset} connectors=${ENABLE_CLAUDEAI_MCP_SERVERS-unset}\" >&2\n")
-	// The case tries to turn the connectors back on; the runner's value must win.
-	caseYAML := "schema_version: \"1.1\"\ncontext:\n  scaffold_script: ../scaffold/default.sh\ntier: cheap\nenv:\n  ENABLE_CLAUDEAI_MCP_SERVERS: \"true\"\n"
+	fakeClaude(t, "#!/bin/bash\necho \"autobg=${CLAUDE_AUTO_BACKGROUND_TASKS-unset} sandbox=${IS_SANDBOX-unset} connectors=${ENABLE_CLAUDEAI_MCP_SERVERS-unset} nobg=${CLAUDE_CODE_DISABLE_BACKGROUND_TASKS-unset}\" >&2\n")
+	// The case tries to turn the connectors and the background tasks back on; the runner's values must win.
+	caseYAML := "schema_version: \"1.1\"\ncontext:\n  scaffold_script: ../scaffold/default.sh\ntier: cheap\nenv:\n  ENABLE_CLAUDEAI_MCP_SERVERS: \"true\"\n  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: \"0\"\n"
 	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader, "case.yaml": caseYAML})
 	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
-	if !strings.Contains(res.Error, "autobg=unset sandbox=1 connectors=false") {
-		t.Errorf("agent env (from stderr in Error) = %q, want the auto-background flag stripped, IS_SANDBOX set and the claude.ai connectors off", res.Error)
+	if !strings.Contains(res.Error, "autobg=unset sandbox=1 connectors=false nobg=1") {
+		t.Errorf("agent env (from stderr in Error) = %q, want the auto-background flag stripped, IS_SANDBOX set, the claude.ai connectors off and the background tasks off", res.Error)
+	}
+}
+
+func TestRunner_EffortPrecedence(t *testing.T) {
+	fakeClaude(t, "#!/bin/bash\nwhile [[ $# -gt 0 ]]; do [[ $1 == --effort ]] && level=$2; shift; done\necho \"effort=$level\" >&2\n")
+	cases := []struct {
+		name, front, flag string
+		want              effort.Level
+	}{
+		{name: "flag over case", front: "effort: low\n", flag: "max", want: effort.Max},
+		{name: "case over default", front: "effort: low\n", want: effort.Low},
+		{name: "default", want: effort.Medium},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			prompt := "---\nruns: 1\n" + tc.front + "---\nGo.\n"
+			evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": prompt, "graders/g.md": regexGrader})
+			_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, OutDir: t.TempDir(), Threshold: 1, Effort: tc.flag})
+			if res.Effort != tc.want || !strings.Contains(res.Error, "effort="+string(tc.want)) {
+				t.Errorf("recorded effort = %q, agent saw %q, want %q", string(res.Effort), res.Error, string(tc.want))
+			}
+		})
+	}
+}
+
+func TestRunner_AgentDoesNotInheritEffort(t *testing.T) {
+	t.Setenv("CLAUDE_CODE_EFFORT_LEVEL", "max")
+	t.Setenv("CLAUDE_CODE_SUBAGENT_EFFORT", "max")
+	fakeClaude(t, "#!/bin/bash\necho \"level=${CLAUDE_CODE_EFFORT_LEVEL-unset} subagent=${CLAUDE_CODE_SUBAGENT_EFFORT-unset}\" >&2\n")
+	caseYAML := "tier: cheap\nenv:\n  CLAUDE_CODE_EFFORT_LEVEL: low\n  CLAUDE_CODE_SUBAGENT_EFFORT: low\n"
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader, "case.yaml": caseYAML})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, OutDir: t.TempDir(), Threshold: 1})
+	if !strings.Contains(res.Error, "level=unset subagent=unset") {
+		t.Errorf("agent env (from stderr in Error) = %q, want both effort variables stripped from the host's and the case's environment", res.Error)
+	}
+}
+
+func TestRunner_AgentFindsNoInstalledPlugin(t *testing.T) {
+	t.Setenv("LDD_INSTALLED_PLUGINS", "/host/installed_plugins.json")
+	fakeClaude(t, "#!/bin/bash\necho \"installed=${LDD_INSTALLED_PLUGINS-unset}\" >&2\n")
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
+	if !strings.Contains(res.Error, "installed="+os.DevNull) {
+		t.Errorf("agent env (from stderr in Error) = %q, want LDD_INSTALLED_PLUGINS=%s over the host's value", res.Error, os.DevNull)
+	}
+}
+
+func TestRunner_CaseSetsInstalledPlugins(t *testing.T) {
+	fakeClaude(t, "#!/bin/bash\necho \"installed=${LDD_INSTALLED_PLUGINS-unset}\" >&2\n")
+	caseYAML := "schema_version: \"1.1\"\ncontext:\n  scaffold_script: ../scaffold/default.sh\ntier: cheap\nenv:\n  LDD_INSTALLED_PLUGINS: plugins.json\n"
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": regexGrader, "case.yaml": caseYAML})
+	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, Threshold: 1})
+	if !strings.Contains(res.Error, "installed=plugins.json") {
+		t.Errorf("agent env (from stderr in Error) = %q, want the case's LDD_INSTALLED_PLUGINS", res.Error)
 	}
 }
 

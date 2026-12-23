@@ -57,6 +57,22 @@ def test_scheduler_take_records_snapshot(tmp_path: Path) -> None:
     assert _stored_ids(store, "dev-1") == [sn.id]
 
 
+def test_scheduler_age_of_a_stored_snapshot(tmp_path: Path) -> None:
+    now = datetime(2024, 3, 1, 12, tzinfo=UTC)
+    sched, store = _scheduler(tmp_path, now)
+    sn = new("dev-1", now - timedelta(days=3))
+    store.put(sn)
+
+    assert sched.age(sn.id) == timedelta(days=3)
+
+
+def test_scheduler_age_of_an_unknown_snapshot_is_none(tmp_path: Path) -> None:
+    now = datetime(2024, 3, 1, 12, tzinfo=UTC)
+    sched, _ = _scheduler(tmp_path, now)
+
+    assert sched.age("dev-1@0") is None
+
+
 def test_scheduler_rejects_missing_clock(tmp_path: Path) -> None:
     store = Repository(str(tmp_path / "snaps"))
     with pytest.raises(ValueError, match="clock"):

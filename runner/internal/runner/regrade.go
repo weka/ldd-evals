@@ -25,8 +25,8 @@ const scaffoldNeeded = "regrade: this grader needs the kept scaffold (rerun with
 
 // Regrade re-applies the cases' current graders to traces already recorded
 // under OutDir, so grader calibration never re-spends on agents. Agent cost,
-// turns and duration are re-read from the recorded trace; model, error and
-// scaffold path are carried over from each run's result.json; judge cost is
+// turns and duration are re-read from the recorded trace; model, effort, error
+// and scaffold path are carried over from each run's result.json; judge cost is
 // whatever the llm graders spend now. Graders that inspect the
 // scaffold fail with a clear detail when the scaffold was not kept.
 func (r *Runner) Regrade(ctx context.Context) (report.Aggregate, error) {
@@ -100,14 +100,17 @@ func (r *Runner) regradeRun(ctx context.Context, c evalcase.Case, dir string) (r
 		return report.RunResult{}, fmt.Errorf("runner: %w", err)
 	}
 	// Cost, turns and duration are re-read from the trace so a parser fix
-	// reaches recorded runs too; model, error and scaffold come from the result.
-	res := report.RunResult{Case: c.Name, Run: prev.Run, Model: prev.Model, Error: prev.Error, ScaffoldDir: prev.ScaffoldDir}
+	// reaches recorded runs too; model, effort, error and scaffold come from the result.
+	res := report.RunResult{Case: c.Name, Run: prev.Run, Model: prev.Model, Effort: prev.Effort, Error: prev.Error, ScaffoldDir: prev.ScaffoldDir}
 	res.CostUSD, res.DurationMS, res.NumTurns, res.Segments = tr.CostUSD(), tr.DurationMS(), tr.NumTurns(), tr.Segments()
 	if res.Run == 0 {
 		res.Run = runIndex(dir)
 	}
 	if tr.IsError() {
 		res.Graders = append(res.Graders, executionOutcome(tr))
+	}
+	if out, used := isolationOutcome(tr); used {
+		res.Graders = append(res.Graders, out)
 	}
 	res.Graders = append(res.Graders, r.regradeGraders(ctx, c, grade.Subject{Trace: tr, Dir: keptScaffold(prev.ScaffoldDir), OutDir: dir, Judge: r.judge})...)
 	for _, g := range res.Graders {

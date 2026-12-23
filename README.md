@@ -21,7 +21,7 @@ TypeScript + React suite `../linter-driven-development/ts-react-linter-driven-de
 
 ## Layout
 
-    Taskfile.yaml        build · test · lint · docs:check · includes go:, py: and ts-react:
+    Taskfile.yaml        build · test · lint · docs:check · taskfiles:check · includes go:, py: and ts-react:
     runner/              ldd-eval, the language-neutral runner (Go)
     go/                  the Go suite: go-mini, manifest, cases, scaffold, postcheck
     py/                  the Python suite: py-mini, the same 156 ids with Python anchors, cases, scaffold, postcheck
@@ -47,8 +47,14 @@ TypeScript + React suite `../linter-driven-development/ts-react-linter-driven-de
 `go:run`, `py:run` and `ts-react:run` copy the cases, scaffold, postcheck helpers and fixture
 into `<plugin>/evals/`, a path the plugin repository ignores, because the
 built-in `claude plugin eval` gate expects cases below the plugin directory.
-The agent model is pinned to `MODEL` (default `claude-sonnet-5`) and every run
-carries a cost cap `CAP` in USD.
+The agent model is pinned to `MODEL` (default `claude-sonnet-5-6`), its effort level to
+`EFFORT` (default `medium`; `low`, `high`, `xhigh` and `max` also work), and every run
+carries a cost cap `CAP` in USD. To compare a run with a baseline, pass the model and the
+effort level of that baseline. A Sonnet 5 baseline needs `MODEL=claude-sonnet-5 EFFORT=high`.
+
+A run uses the `claude` on the PATH. Its version must know the agent model and the judge
+model. Use the version that `CLAUDE_CODE_VERSION` in `.github/workflows/evals.yml` pins:
+2.1.347 does not know Sonnet 5.6.
 
 Each fixture pins its tool versions. The PATH supplies only the runtimes:
 - Go: `go`, `curl`, `task` and `jq`. Every go-mini task and Go postcheck runs on the Go

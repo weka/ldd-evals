@@ -6,10 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
+
+	"github.com/weka/ldd-evals/runner/internal/effort"
 )
+
+// DefaultJudgeModel votes on the llm graders of a run that names no judge.
+const DefaultJudgeModel = "claude-haiku-5-5"
+
+// judgeEffort is pinned because claude otherwise takes the level from the
+// settings of the machine, and two machines would then grade differently.
+const judgeEffort = effort.Medium
 
 // ErrNoVerdict is returned when the judge's reply has no final VERDICT line.
 var ErrNoVerdict = errors.New("grade: judge reply has no `VERDICT: PASS|FAIL` line")
@@ -47,8 +57,8 @@ func passFail(passed bool) string {
 // plugin-eval's 2-of-3 judge.
 const maxVotes = 3
 
-// Judge runs `claude -p --model <judge> --output-format json --tools ""` with
-// the prompt on stdin.
+// Judge runs `claude -p --model <judge> --effort medium --output-format json
+// --tools ""` with the prompt on stdin.
 type Judge struct {
 	model string
 }
@@ -103,8 +113,9 @@ func (j Judge) Ask(ctx context.Context, prompt string) (Verdict, error) {
 		return Verdict{}, ErrEmptyModel
 	}
 	cmd := exec.CommandContext(ctx, "claude",
-		"-p", "--model", j.model, "--output-format", "json",
+		"-p", "--model", j.model, "--effort", string(judgeEffort), "--output-format", "json",
 		"--max-turns", "1", "--tools", "", "--no-session-persistence")
+	cmd.Env = effort.WithoutOverrides(os.Environ())
 	cmd.Stdin = strings.NewReader(prompt)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

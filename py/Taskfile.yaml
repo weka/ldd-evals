@@ -5,37 +5,35 @@ version: '3'
 # can hold a cheap and a medium run side by side, which is how a baseline is
 # laid out.
 
+# Task merges the global vars of every included Taskfile into one set, in no fixed
+# order. So each global var here carries the suite's prefix (PY_), and a var that
+# all suites share lives in the root Taskfile. scripts/check-taskfiles.sh checks it.
+
 vars:
   # The plugin directory this run measures: PLUGIN=<dir> on the command line,
   # else the Python plugin in a sibling checkout of weka/linter-driven-development.
-  PLUGIN: '{{.PLUGIN | default (printf "%s/../linter-driven-development/python-linter-driven-development" .ROOT_DIR)}}'
-  TIER: '{{.TIER | default "cheap"}}'
-  CAP: '{{.CAP | default "60"}}'
-  OUT: '{{.OUT | default (now | date "20060102-150405" | printf "results/py-%s")}}'
-  # Optional glob over case names, forwarded as --case.
-  CASE: '{{.CASE | default ""}}'
-  CASE_FLAG: '{{if .CASE}}--case {{.CASE | shellQuote}}{{end}}'
-  # RESUME=1 reuses every run under OUT/<TIER> that already has a result.json.
-  RESUME_FLAG: '{{if .RESUME}}--resume{{end}}'
-  EVALS_DIR: '{{.PLUGIN}}/evals'
-  # The plugin's slash-command prefix, written into the copied cases in place of
-  # {{cmd_prefix}}. Read from the plugin's commands directory unless given, so a
-  # run against another plugin built from the same core (the generic one, prefix
-  # ldd) needs only PLUGIN=<dir>; CMD_PREFIX=<prefix> on the command line wins.
-  CMD_PREFIX:
-    sh: '{{if .CMD_PREFIX}}printf %s {{.CMD_PREFIX | shellQuote}}{{else}}ls {{.PLUGIN | shellQuote}}/commands | sed -n "s/-review\\.md$//p"{{end}}'
+  PY_PLUGIN: '{{.PLUGIN | default (printf "%s/../linter-driven-development/python-linter-driven-development" .ROOT_DIR)}}'
+  PY_OUT: '{{.OUT | default (now | date "20060102-150405" | printf "results/py-%s")}}'
+  PY_EVALS_DIR: '{{.PY_PLUGIN}}/evals'
 
 tasks:
   cases:
     desc: Copy the suite into <plugin>/evals (ignored there) so cases sit below the plugin
+    vars:
+      # The plugin's slash-command prefix, written into the copied cases in place of
+      # {{cmd_prefix}}. Read from the plugin's commands directory unless given, so a
+      # run against another plugin built from the same core (the generic one, prefix
+      # ldd) needs only PLUGIN=<dir>; CMD_PREFIX=<prefix> on the command line wins.
+      SUITE_CMD_PREFIX:
+        sh: '{{if .CMD_PREFIX}}printf %s {{.CMD_PREFIX | shellQuote}}{{else}}ls {{.PY_PLUGIN | shellQuote}}/commands | sed -n "s/-review\\.md$//p"{{end}}'
     cmds:
-      - mkdir -p {{.EVALS_DIR}}
+      - mkdir -p {{.PY_EVALS_DIR}}
       # Clear the copy first: rsync --delete with several sources leaves files the
       # sources do not name, so a plugin that both suites measure (the generic one)
       # would keep the other suite's graders beside this one's. The README stays.
-      - find {{.EVALS_DIR}} -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} +
-      - rsync -a --delete --exclude=/README.md py/cases/ py/scaffold py/postcheck py/fixture {{.EVALS_DIR}}/
-      - bash scripts/set-cmd-prefix.sh {{.EVALS_DIR}} {{.CMD_PREFIX}}
+      - find {{.PY_EVALS_DIR}} -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} +
+      - rsync -a --delete --exclude=/README.md py/cases/ py/scaffold py/postcheck py/fixture {{.PY_EVALS_DIR}}/
+      - bash scripts/set-cmd-prefix.sh {{.PY_EVALS_DIR}} {{.SUITE_CMD_PREFIX}}
 
   manifest:
     desc: Check violations.yaml and the postcheck's assertion counts against the fixture
@@ -49,21 +47,21 @@ tasks:
       - bash go/gen-review-graders.sh py/violations.yaml py/cases/review-full/graders
 
   run:
-    desc: Run one tier (TIER, CAP, MODEL, OUT, CASE, RESUME) against PLUGIN. Spends money.
+    desc: Run one tier (TIER, CAP, MODEL, EFFORT, OUT, CASE, RESUME) against PLUGIN. Spends money.
     deps: [':build', cases]
     cmds:
       - >-
-        bin/ldd-eval run --tag {{.TIER}} --model {{.MODEL}} --max-cost-usd {{.CAP}}
-        --keep-temp --plugin-dir {{.PLUGIN}} --out {{.OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.RESUME_FLAG}} {{.EVALS_DIR}}
+        bin/ldd-eval run --tag {{.TIER}} --model {{.MODEL}} --effort {{.EFFORT}} --max-cost-usd {{.CAP}}
+        --keep-temp --plugin-dir {{.PY_PLUGIN}} --out {{.PY_OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.RESUME_FLAG}} {{.PY_EVALS_DIR}}
 
   regrade:
     desc: Re-apply the current graders to the traces under OUT/<TIER>. Free except llm judges.
     deps: [':build', cases]
     cmds:
       - >-
-        bin/ldd-eval regrade --tag {{.TIER}} --out {{.OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.EVALS_DIR}}
+        bin/ldd-eval regrade --tag {{.TIER}} --out {{.PY_OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.PY_EVALS_DIR}}
 
   baseline:
     desc: Promote the run under OUT to baselines/python-<plugin version>-<plugin sha>
     cmds:
-      - bash scripts/promote-baseline.sh {{.OUT}} {{.PLUGIN}} python
+      - bash scripts/promote-baseline.sh {{.PY_OUT}} {{.PY_PLUGIN}} python

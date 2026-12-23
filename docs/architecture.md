@@ -41,6 +41,14 @@ keeps a plugin clone at about 2 MB.
   run` copies the plugin directory into a temp directory without the evals
   directory and passes that copy to `claude --plugin-dir`, so no case can read
   its own graders and pass them without doing what it asks.
+- **The installed plugins.** The machine that runs an eval can also have the
+  released plugins installed under `~/.claude/plugins`. A run measures only
+  the copy that it passes to `--plugin-dir`. A `PreToolUse` hook in the
+  `--settings` of the agent blocks each tool call whose input names a path
+  under `~/.claude/plugins`. A run whose trace still holds such a call that
+  the hook did not block gets a failing `isolation` grader, in a live run and
+  in a regrade. Its pass rate then does not count a plugin that the run did not
+  measure.
 - **The agent's tools.** A scaffold puts pinned tools in `<scaffold>/.bin`, and
   the runner puts that directory first on the agent's `PATH`, so the agent runs
   the versions the postchecks run, whatever the host has installed. Go's
@@ -78,7 +86,7 @@ keeps a plugin clone at about 2 MB.
 
 `task <lang>:run TIER=<tier> CAP=<usd> PLUGIN=<plugin dir>` (`go:run`, `py:run`, `ts-react:run`)
 builds the runner, copies the suite below the plugin, and runs `ldd-eval run`
-with the model pinned and the cost cap set. Results land in
+with the model and the effort level pinned and the cost cap set. Results land in
 `results/<lang>-<timestamp>/<tier>/` with one `result.json` and `trace.jsonl`
 per case run and one `aggregate-result.json` per tier.
 
@@ -87,7 +95,7 @@ per case run and one `aggregate-result.json` per tier.
 `task <lang>:baseline OUT=<run dir> PLUGIN=<plugin dir>` promotes a run: it
 copies the verdicts, archives every trace into one local `traces.tar.zst` that git
 ignores, writes the system temp folder in the verdicts as `$TMPDIR`, and writes
-a README stub with the pass-rate table pre-filled (`go-…` for the Go suite,
+a README stub with the agent model, its effort level and the pass-rate table pre-filled (`go-…` for the Go suite,
 `python-…` for the Python one, `ts-react-…` for the TypeScript + React one). `task <lang>:regrade OUT=<baseline> TIER=<tier>`
 re-applies the current graders to the recorded traces after the archive is
 unpacked beside the verdicts. Graders that read the scaffold tree

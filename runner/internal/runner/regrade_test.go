@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/report"
 	"github.com/weka/ldd-evals/runner/internal/runner"
 )
@@ -152,18 +153,80 @@ func TestRegrade_SkipsRunStillInFlight(t *testing.T) {
 	}
 }
 
+// recordResult writes a finished run-1 of the probe case by hand.
+func recordResult(t *testing.T, outDir string, res report.RunResult) string {
+	t.Helper()
+	path := filepath.Join(outDir, "probe", "run-1", "result.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := report.WriteJSON(path, res); err != nil {
+		t.Fatalf("write recorded result: %v", err)
+	}
+	return path
+}
+
+func TestRun_ResumeRefusesAnotherEffortBeforeAnyAgentRuns(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "agent-ran")
+	fakeClaude(t, "#!/bin/bash\ntouch "+marker+"\n")
+	// The mismatch is in the second case; the first must not run either.
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{
+		"prompt.md": promptWithModel, "graders/g.md": passingGrader,
+		"../another/prompt.md": "---\nruns: 1\n---\nGo.\n", "../another/graders/g.md": passingGrader,
+	})
+	for _, recorded := range []effort.Level{effort.Medium, ""} {
+		outDir := t.TempDir()
+		recordResult(t, outDir, report.RunResult{Case: "probe", Run: 1, Effort: recorded, Passed: true})
+		r, err := runner.New(runner.Options{EvalsDir: evalsDir, PluginDir: filepath.Dir(evalsDir), OutDir: outDir, Threshold: 1, Resume: true, Effort: "high"})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		_, err = r.Run(context.Background())
+		if !errors.Is(err, runner.ErrEffortMismatch) || !strings.Contains(err.Error(), "effort: "+recorded.String()) {
+			t.Errorf("Run over a result with effort %q: error = %v, want ErrEffortMismatch naming the level", string(recorded), err)
+		}
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("an agent ran before the mismatch was reported (stat err = %v)", err)
+	}
+}
+
+func TestRegrade_CarriesTheRecordedEffort(t *testing.T) {
+	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": promptWithModel, "graders/g.md": passingGrader})
+	// The empty level is a result recorded before the runner pinned one.
+	for _, recorded := range []effort.Level{effort.XHigh, ""} {
+		outDir := t.TempDir()
+		res := recordRun(t, evalsDir, outDir)
+		res.Effort = recorded
+		path := recordResult(t, outDir, res)
+		r, err := runner.New(runner.Options{EvalsDir: evalsDir, OutDir: outDir, Threshold: 1})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		if _, err := r.Regrade(context.Background()); err != nil {
+			t.Fatalf("Regrade of a result with effort %q: %v", string(recorded), err)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read regraded result: %v", err)
+		}
+		after, err := report.ReadRunResult(path)
+		if err != nil {
+			t.Fatalf("ReadRunResult: %v", err)
+		}
+		if after.Effort != recorded || strings.Contains(string(raw), `"effort"`) != (recorded != "") {
+			t.Errorf("regraded effort = %q, want %q and no key when none was recorded:\n%s", string(after.Effort), string(recorded), raw)
+		}
+	}
+}
+
 func TestRun_ResumeReusesFinishedRunsAndExecutesTheRest(t *testing.T) {
 	// runs: 2 — the first is recorded by hand as finished, the second must execute.
 	prompt := "---\nname: probe\nruns: 2\nmodel: claude-opus-4-1\ntimeout_seconds: 1\n---\nGo.\n"
 	evalsDir := evalsWithCase(t, "mkdir -p \"$1\"\n", map[string]string{"prompt.md": prompt, "graders/g.md": passingGrader})
 	outDir := t.TempDir()
-	finished := report.RunResult{Case: "probe", Run: 1, Model: "recorded", CostUSD: 9, NumTurns: 7, Passed: true}
-	if err := os.MkdirAll(filepath.Join(outDir, "probe", "run-1"), 0o750); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := report.WriteJSON(filepath.Join(outDir, "probe", "run-1", "result.json"), finished); err != nil {
-		t.Fatalf("write recorded result: %v", err)
-	}
+	finished := report.RunResult{Case: "probe", Run: 1, Model: "recorded", Effort: effort.Default, CostUSD: 9, NumTurns: 7, Passed: true}
+	recordResult(t, outDir, finished)
 	catTrace(t, doneTrace)
 	r, err := runner.New(runner.Options{EvalsDir: evalsDir, PluginDir: filepath.Dir(evalsDir), OutDir: outDir, Threshold: 1, Resume: true})
 	if err != nil {

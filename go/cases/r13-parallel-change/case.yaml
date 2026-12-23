@@ -1,0 +1,11 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ../scaffold/default.sh
+postcheck: ./postcheck.sh
+tier: medium
+notes: |
+  Experiment 4 of the error-handling plan: a service above the repository matches
+  fs.ErrPermission to stop retrying. The fix moves the classification into the
+  repository (R13: Move Function into the adapter, as a Parallel Change). The
+  caller's branch must not change: a save the file system refuses still fails at
+  once, with no retry. postcheck.sh checks that with a hidden test.

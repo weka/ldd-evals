@@ -12,11 +12,15 @@ export type DeviceId = string & { readonly __brand: 'DeviceId' }
 /** Trims raw and rejects an empty or over-long identifier. */
 export function parseDeviceId(raw: string): DeviceId {
   const trimmed = raw.trim()
+  assertDeviceId(trimmed)
+  return trimmed
+}
+
+function assertDeviceId(trimmed: string): asserts trimmed is DeviceId {
   if (!trimmed) {
     throw new Error('device id: empty')
   }
   if (trimmed.length > MAX_LEN) {
     throw new Error(`device id: ${trimmed.length} chars, want at most ${MAX_LEN}`)
   }
-  return trimmed as DeviceId
 }

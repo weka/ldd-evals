@@ -12,7 +12,9 @@ from socketserver import ThreadingMixIn
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from internal.env import env
+from internal.handlers.lookup import lookup
 from internal.handlers.mux import HandlerFunc, Mux, Request, Response, text
+from internal.handlers.tenant_devices import tenant_devices
 from internal.handlers.trace import routes
 from internal.jobs import Scheduler
 from internal.models.grants import Grants, Permission
@@ -81,7 +83,7 @@ def main() -> None:
     threading.Thread(target=scheduler.run, daemon=True).start()
 
     mux = Mux()
-    _routes(mux, store)
+    _routes(mux, store, svc)
     routes(mux, store, svc, _grants_for(read_only=args.read_only))
 
     port = _listen_port()
@@ -114,8 +116,10 @@ def _must_open_file_repo(path: str) -> FileRepo:
         sys.exit(1)
 
 
-def _routes(mux: Mux, store: Store) -> None:
+def _routes(mux: Mux, store: Store, svc: DeviceService) -> None:
     mux.handle("GET", "/healthz", _healthz(store))
+    mux.handle("GET", "/device", lookup(svc))
+    mux.handle("GET", "/tenant/devices", tenant_devices(svc))
 
 
 def _healthz(store: Store) -> HandlerFunc:

@@ -2,6 +2,7 @@
 
 import socket
 import ssl
+import urllib.error
 import urllib.request
 from http.client import HTTPResponse
 
@@ -27,6 +28,17 @@ class Client:
     def health_url(self) -> str:
         """Return the health check URL of the service."""
         return _health_url(self.host, self.port, tls=self.tls)
+
+    def reachable(self) -> bool:
+        """Report whether the service answers its health check.
+
+        A refused connection, a timeout or an error status reads as unreachable.
+        """
+        try:
+            with urllib.request.urlopen(self.health_url(), timeout=_HTTP_TIMEOUT) as resp:
+                return int(resp.status) < 300
+        except urllib.error.URLError:
+            return False
 
     def get(self, path: str) -> HTTPResponse:
         """Perform a GET against path on the service."""

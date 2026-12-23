@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/trace"
 )
 
@@ -48,6 +49,7 @@ type agentSpec struct {
 	Prompt             string
 	PluginDir          string
 	Model              string
+	Effort             effort.Level
 	MaxTurns           int
 	Timeout            time.Duration
 	AppendSystemPrompt string
@@ -65,6 +67,7 @@ func (s agentSpec) args() []string {
 		"--output-format", "stream-json",
 		"--verbose",
 		"--model", s.Model,
+		"--effort", string(s.Effort),
 		"--permission-mode", "bypassPermissions",
 		"--max-turns", strconv.Itoa(s.MaxTurns),
 		"--no-session-persistence",
@@ -72,10 +75,9 @@ func (s agentSpec) args() []string {
 		// hooks, plugins or output-style settings; only the scaffold's own
 		// project settings apply.
 		"--setting-sources", "project,local",
-		// Nor this machine's claude.ai account: its connectors, synced skills
-		// and plugins, and the other local sessions. A trace is committed
-		// evidence, and none of these may reach it.
-		"--settings", accountIsolationSettings,
+		// Nor this machine's claude.ai account, nor the files of the plugins
+		// installed on it: see agentSettings.
+		"--settings", agentSettings(),
 		"--disallowedTools", "ListAgents",
 	}
 	if s.AppendSystemPrompt != "" {
@@ -87,9 +89,6 @@ func (s agentSpec) args() []string {
 	return args
 }
 
-// accountIsolationSettings keeps the claude.ai account out of the agent session.
-const accountIsolationSettings = `{"disableClaudeAiConnectors":true,"syncClaudeAiSkills":false,"syncClaudeAiPlugins":false,"crossSessionInbound":"refuse"}`
-
 // connectorsOffVar turns the claude.ai connectors off in the environment too.
 const connectorsOffVar = "ENABLE_CLAUDEAI_MCP_SERVERS=false"
 
@@ -98,22 +97,35 @@ const connectorsOffVar = "ENABLE_CLAUDEAI_MCP_SERVERS=false"
 // "Async agent launched". Cloud sessions export it; a developer's shell does not.
 const autoBackgroundVar = "CLAUDE_AUTO_BACKGROUND_TASKS"
 
-// agentEnv is the environment the agent runs in: the runner's own, then GOBIN
-// set to gobin, then the case's variables, which win over both, with
-// IS_SANDBOX=1 added (bypassPermissions is refused for root without it),
-// connectorsOffVar added, and autoBackgroundVar removed, so a run measures the
-// plugin's waiting behavior rather than the host's. With GOBIN set, a binary
-// the agent installs with `go install` stays out of the host's GOPATH/bin,
-// where a later run would find it.
+// noBackgroundTasksVar turns off background shells and agents. A headless
+// run has no user to read a background task's notice: the notice starts one
+// more segment after the report, and the agent answers it, not the task.
+const noBackgroundTasksVar = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"
+
+// noInstalledPluginsVar points the plugin scripts' list of installed plugins
+// at a path that is not a file, so they find none. --setting-sources keeps this
+// machine's plugins out of claude itself, but the scripts read the list from
+// disk: without it, the generic plugin hands each language to the plugin
+// installed for it, and the run measures that plugin instead.
+const noInstalledPluginsVar = "LDD_INSTALLED_PLUGINS=" + os.DevNull
+
+// agentEnv is the environment the agent runs in: the runner's own, then
+// noInstalledPluginsVar and GOBIN set to gobin, then the case's variables, which win over
+// these, with IS_SANDBOX=1 added (bypassPermissions is refused for root without it),
+// connectorsOffVar and noBackgroundTasksVar added. autoBackgroundVar and the
+// effort overrides are removed from all of them, so a run measures the plugin's waiting
+// behavior rather than the host's, at the effort level the result records. With GOBIN set, a
+// binary the agent installs with `go install` stays out of the host's GOPATH/bin, where a
+// later run would find it.
 func agentEnv(environ []string, gobin string, caseEnv []string) []string {
-	env := make([]string, 0, len(environ)+len(caseEnv)+3)
-	for _, kv := range slices.Concat(environ, []string{"GOBIN=" + gobin}, caseEnv) {
+	env := make([]string, 0, len(environ)+len(caseEnv)+5)
+	for _, kv := range effort.WithoutOverrides(slices.Concat(environ, []string{noInstalledPluginsVar, "GOBIN=" + gobin}, caseEnv)) {
 		if strings.HasPrefix(kv, autoBackgroundVar+"=") {
 			continue
 		}
 		env = append(env, kv)
 	}
-	return append(env, "IS_SANDBOX=1", connectorsOffVar)
+	return append(env, "IS_SANDBOX=1", connectorsOffVar, noBackgroundTasksVar)
 }
 
 // runAgent executes claude inside WorkDir with agentEnv, streaming stdout to

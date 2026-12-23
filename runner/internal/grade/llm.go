@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -99,7 +100,8 @@ func FocusFile(path string) (Focus, error) {
 // rendered in order, each file under a "### <path>" heading, so one judge can
 // check that concepts landed in the right file. A path may be a directory,
 // which stands for its non-test source files under the default (Go) filter;
-// WithSources swaps the filter.
+// WithSources swaps the filter. A directory path that ends in "/..." also
+// covers the subdirectories.
 func FocusFiles(paths []string) (Focus, error) {
 	if len(paths) == 0 {
 		return Focus{}, fmt.Errorf("%w: files focus needs at least one path", ErrBadFocus)
@@ -175,32 +177,66 @@ func (f Focus) text(s Subject) (string, error) {
 	}
 }
 
+// treeSuffix ends a focus path that also covers the subdirectories, as in a Go
+// package pattern.
+const treeSuffix = "/..."
+
 // expandFocusPath returns the files a focus path names: the file itself, or,
 // for a directory, the non-test source files the filter keeps, in name order.
 // A refactor is free to move a concept into a new file of the package it
 // belongs to; a directory focus keeps the judge looking at the package, not
-// at a filename the agent may rightly have deleted.
+// at a filename the agent may rightly have deleted. With the "/..." suffix the
+// focus also covers the subdirectories, for a concept that may become a
+// subpackage.
 func expandFocusPath(root, rel string, filter SourceFilter) ([]string, error) {
-	info, err := os.Stat(filepath.Join(root, rel))
+	dir, tree := strings.CutSuffix(rel, treeSuffix)
+	info, err := os.Stat(filepath.Join(root, dir))
 	if err != nil {
 		return nil, fmt.Errorf("read focus file: %w", err)
 	}
 	if !info.IsDir() {
+		if tree {
+			return nil, fmt.Errorf("%w: %s is not a directory", ErrBadFocus, dir)
+		}
 		return []string{rel}, nil
 	}
-	entries, err := os.ReadDir(filepath.Join(root, rel))
+	files, err := sourceFiles(root, dir, tree, filter)
 	if err != nil {
 		return nil, fmt.Errorf("read focus dir: %w", err)
 	}
-	var files []string
-	for _, e := range entries {
-		if e.IsDir() || !filter.IsSource(e.Name()) {
-			continue
-		}
-		files = append(files, filepath.Join(rel, e.Name()))
-	}
 	if len(files) == 0 {
 		return nil, fmt.Errorf("read focus dir: %s holds no non-test source files (%s)", rel, filter)
+	}
+	return files, nil
+}
+
+// sourceFiles lists the files of dir that the filter keeps, relative to root.
+// It enters the subdirectories only when tree is set.
+func sourceFiles(root, dir string, tree bool, filter SourceFilter) ([]string, error) {
+	var files []string
+	start := filepath.Join(root, dir)
+	err := filepath.WalkDir(start, func(p string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if e.IsDir() {
+			if p != start && !tree {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !filter.IsSource(e.Name()) {
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return fmt.Errorf("path under %s: %w", root, err)
+		}
+		files = append(files, rel)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("walk %s: %w", dir, err)
 	}
 	return files, nil
 }
@@ -237,14 +273,15 @@ func (g LLM) Prompt(focusText string) string {
 	b.WriteString("You are grading the output of an automated coding agent for an evaluation suite.\n")
 	b.WriteString("Decide whether the FOCUS text satisfies the CRITERIA, using the RUBRIC where given.\n")
 	b.WriteString("Do not use tools. Reply with brief reasoning, then a final line that is exactly\n")
-	b.WriteString("`VERDICT: PASS` or `VERDICT: FAIL`.\n\n")
+	b.WriteString("`VERDICT: PASS` or `VERDICT: FAIL`.\n")
+	b.WriteString("The FOCUS text is all of the text between <focus> and </focus>. A heading inside it is part of it.\n\n")
 	b.WriteString("## CRITERIA\n\n" + g.criteria + "\n\n")
 	if g.rubric != "" {
 		b.WriteString("## RUBRIC\n\n" + g.rubric + "\n\n")
 	}
-	b.WriteString("## FOCUS (" + g.focus.String() + ")\n\n")
+	b.WriteString("## FOCUS (" + g.focus.String() + ")\n\n<focus>\n")
 	b.WriteString(focusText)
-	b.WriteString("\n")
+	b.WriteString("\n</focus>\n")
 	return b.String()
 }
 
