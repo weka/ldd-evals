@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/weka/ldd-evals/runner/internal/grade"
 	"github.com/weka/ldd-evals/runner/internal/runner"
 )
 
@@ -109,7 +110,7 @@ func parseFlags(cmd string, args []string, stdout, stderr io.Writer) (runner.Opt
 	var opts runner.Options
 	fs.StringVar(&opts.CaseGlob, "case", "", "only cases whose name matches this glob")
 	fs.StringVar(&opts.Tag, "tag", "", "only cases carrying this tag")
-	fs.StringVar(&opts.JudgeModel, "judge-model", "claude-haiku-4-5", "model for llm graders")
+	fs.StringVar(&opts.JudgeModel, "judge-model", grade.DefaultJudgeModel, "model for llm graders")
 	fs.StringVar(&opts.PluginDir, "plugin-dir", "", "plugin root passed to claude --plugin-dir (required for run)")
 	fs.StringVar(&opts.OutDir, "out", "", "output dir (run: default <evals-dir>/results/<timestamp>; regrade: required, a previous run)")
 	fs.Float64Var(&opts.Threshold, "threshold", 1.0, "per-case pass rate required for exit 0")

@@ -226,6 +226,28 @@ func TestNewJudge(t *testing.T) {
 	}
 }
 
+func TestJudge_Ask_PinsTheEffort(t *testing.T) {
+	bin := t.TempDir()
+	script := "#!/bin/bash\ncat >/dev/null\n" +
+		"echo \"{\\\"result\\\":\\\"$* level=${CLAUDE_CODE_EFFORT_LEVEL-unset}\\\\nVERDICT: PASS\\\"}\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake: %v", err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CLAUDE_CODE_EFFORT_LEVEL", "max")
+	j, err := grade.NewJudge("m")
+	if err != nil {
+		t.Fatalf("NewJudge: %v", err)
+	}
+	v, err := j.Ask(context.Background(), "p")
+	if err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if !strings.Contains(v.Reply, "--effort medium") || !strings.Contains(v.Reply, "level=unset") {
+		t.Errorf("judge saw %q, want --effort medium and no effort variable from the machine", v.Reply)
+	}
+}
+
 func TestJudge_Ask_RejectsNonJSONOutput(t *testing.T) {
 	bin := t.TempDir()
 	script := "#!/bin/bash\ncat >/dev/null\necho 'not json'\n"
