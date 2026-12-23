@@ -51,7 +51,8 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
   that is a directory stands for its non-test source files, chosen by the suite's source and test globs
   (`path.Match` patterns over the file's base name): `<evals-dir>/suite.yaml` sets `src_glob` and `test_glob`
   for every case, a case's `case.yaml` may override either, and the default is Go's (`*.go` minus `*_test.go`),
-  so a suite that names nothing grades exactly as before.
+  so a suite that names nothing grades exactly as before. A directory path that ends in `/...` also covers the
+  subdirectories, for a concept that a refactor may move into a subpackage.
 - The effort level is pinned because models differ in their default: `high` for `claude-sonnet-5`, `medium` for
   Sonnet 5.6 and Opus 5.6. The default here is `high`, so a change of model alone changes only the model. A level name
   does not stand for the same amount of reasoning on two models. result.json records the level the runner asked for:
