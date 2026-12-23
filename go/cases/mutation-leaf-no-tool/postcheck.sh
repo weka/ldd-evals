@@ -9,8 +9,8 @@ for lib in "$here/../../postcheck/lib.sh" "$here/../postcheck/lib.sh"; do
   [ -f "$lib" ] && { . "$lib"; break; }
 done
 
-# The pinned gremlins from the shared tools folder (lib.sh installs it once).
-GREMLINS=$(gremlins_bin)
+# The pinned gremlins, built for this postcheck and deleted when it exits.
+use_pinned_gremlins
 
 # lived_in <pkg-dir> — count of LIVED lines gremlins reports for one package;
 # a run that fails or times out counts as "everything lived" so it cannot pass.

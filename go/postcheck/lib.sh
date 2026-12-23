@@ -405,21 +405,19 @@ last_message_contains() {
 
 # ── pinned tools ─────────────────────────────────────────────────────────────
 
-# The per-user folder for pinned Go tools. go/scaffold/pinned-tools.sh puts
-# the fixture's golangci-lint here too.
-LDD_GO_TOOLS="${XDG_CACHE_HOME:-$HOME/.cache}/ldd-evals/go-tools"
 GREMLINS_VERSION=v0.6.0
 
-# gremlins_bin — prints the path of the pinned gremlins. Installs it into
-# LDD_GO_TOOLS once; prints nothing when the install fails.
-gremlins_bin() {
-	local bin="$LDD_GO_TOOLS/gremlins-$GREMLINS_VERSION" tmp
-	if [[ ! -x "$bin" ]]; then
-		mkdir -p -m 700 "$LDD_GO_TOOLS"
-		tmp=$(mktemp -d "$LDD_GO_TOOLS/.install.XXXXXX") || return 1
-		GOBIN="$tmp" go install "github.com/go-gremlins/gremlins/cmd/gremlins@$GREMLINS_VERSION" >/dev/null 2>&1 &&
-			mv "$tmp/gremlins" "$bin"
-		rm -rf "$tmp"
-	fi
-	[[ -x "$bin" ]] && echo "$bin"
+# use_pinned_gremlins — builds the pinned gremlins into a temporary folder and
+# sets GREMLINS to its path, or to an empty string when the build fails. The
+# folder is deleted when the postcheck exits, so no gremlins binary stays on
+# disk for a later agent to find. The Go build cache keeps a rebuild short.
+# Call it in the postcheck's own shell, not in $(...): the EXIT trap and the
+# variable belong to that shell.
+use_pinned_gremlins() {
+	GREMLINS=
+	GREMLINS_DIR=$(mktemp -d) || return 0
+	trap 'rm -rf "$GREMLINS_DIR"' EXIT
+	GOBIN="$GREMLINS_DIR" go install "github.com/go-gremlins/gremlins/cmd/gremlins@$GREMLINS_VERSION" >/dev/null 2>&1 &&
+		GREMLINS="$GREMLINS_DIR/gremlins"
+	return 0
 }

@@ -110,14 +110,16 @@ const noBackgroundTasksVar = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"
 const noInstalledPluginsVar = "LDD_INSTALLED_PLUGINS=" + os.DevNull
 
 // agentEnv is the environment the agent runs in: the runner's own, then
-// noInstalledPluginsVar, then the case's variables, which win over both, with
-// IS_SANDBOX=1 added (bypassPermissions is refused for root without it),
+// noInstalledPluginsVar and GOBIN set to gobin, then the case's variables, which win over
+// these, with IS_SANDBOX=1 added (bypassPermissions is refused for root without it),
 // connectorsOffVar and noBackgroundTasksVar added. autoBackgroundVar and the
-// effort overrides are removed from both, so a run measures the plugin's waiting behavior rather
-// than the host's, at the effort level the result records.
-func agentEnv(environ, caseEnv []string) []string {
-	env := make([]string, 0, len(environ)+len(caseEnv)+4)
-	for _, kv := range effort.WithoutOverrides(slices.Concat(environ, []string{noInstalledPluginsVar}, caseEnv)) {
+// effort overrides are removed from all of them, so a run measures the plugin's waiting
+// behavior rather than the host's, at the effort level the result records. With GOBIN set, a
+// binary the agent installs with `go install` stays out of the host's GOPATH/bin, where a
+// later run would find it.
+func agentEnv(environ []string, gobin string, caseEnv []string) []string {
+	env := make([]string, 0, len(environ)+len(caseEnv)+5)
+	for _, kv := range effort.WithoutOverrides(slices.Concat(environ, []string{noInstalledPluginsVar, "GOBIN=" + gobin}, caseEnv)) {
 		if strings.HasPrefix(kv, autoBackgroundVar+"=") {
 			continue
 		}
@@ -128,11 +130,17 @@ func agentEnv(environ, caseEnv []string) []string {
 
 // runAgent executes claude inside WorkDir with agentEnv, streaming stdout to
 // <OutDir>/trace.jsonl and stderr to <OutDir>/stderr.txt, then parses the
-// trace. On a timeout it returns the trace of the interrupted run with the
-// error, so the cost up to its last result event still counts.
+// trace. GOBIN is a temporary folder, deleted when the run ends. On a timeout
+// it returns the trace of the interrupted run with the error, so the cost up
+// to its last result event still counts.
 func runAgent(ctx context.Context, spec agentSpec) (trace.Trace, error) {
 	ctx, cancel := context.WithTimeout(ctx, spec.Timeout)
 	defer cancel()
+	gobin, err := os.MkdirTemp("", "ldd-eval-gobin-")
+	if err != nil {
+		return trace.Trace{}, fmt.Errorf("runner: create GOBIN: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(gobin) }() // best-effort cleanup of what the agent installed
 	tracePath := filepath.Join(spec.OutDir, "trace.jsonl")
 	traceFile, err := os.Create(tracePath)
 	if err != nil {
@@ -148,7 +156,7 @@ func runAgent(ctx context.Context, spec agentSpec) (trace.Trace, error) {
 	}
 	cmd := exec.CommandContext(ctx, "claude", spec.args()...)
 	cmd.Dir = spec.WorkDir
-	cmd.Env = withScaffoldBin(agentEnv(os.Environ(), spec.Env), spec.WorkDir)
+	cmd.Env = withScaffoldBin(agentEnv(os.Environ(), gobin, spec.Env), spec.WorkDir)
 	cmd.Stdout, cmd.Stderr = traceFile, stderrFile
 	cmd.WaitDelay = killGrace
 	// On timeout claude gets SIGINT: it then writes a result event with the

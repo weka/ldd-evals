@@ -33,28 +33,44 @@ seed_pinned_tools() {
 		cp "$tools/$tool" "$dest/.bin/$tool"
 }
 
-# seed_pinned_gremlins <dest> — puts the pinned gremlins in <dest>/.bin as
+# seed_pinned_gremlins <dest> — builds the pinned gremlins into <dest>/.bin as
 # `gremlins`, the name R7 runs it by. The runner puts <dest>/.bin first on the
 # agent's PATH, so a case that wants the mutation tool installed gets the
 # version the postchecks run, whatever the host has. The version is read from
-# the postchecks' library, so the two cannot drift; the binary shares the
-# postchecks' cache entry.
+# the postchecks' library, so the two cannot drift. No copy goes to a shared
+# cache: a cached binary is one an agent without the tool can find and copy.
 seed_pinned_gremlins() {
-	local dest=$1 here tools="${XDG_CACHE_HOME:-$HOME/.cache}/ldd-evals/go-tools" version bin tmp
+	local dest=$1 here version
 	here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 	version=$(sed -n 's/^GREMLINS_VERSION=//p' "$here/../postcheck/lib.sh")
 	[[ -n "$version" ]] || { echo "scaffold: no GREMLINS_VERSION in postcheck/lib.sh" >&2; return 1; }
-	bin="$tools/gremlins-$version"
-	if [[ ! -x "$bin" ]]; then
-		mkdir -p -m 700 "$tools"
-		tmp=$(mktemp -d "$tools/.install.XXXXXX") || return 1
-		GOBIN="$tmp" go install "github.com/go-gremlins/gremlins/cmd/gremlins@$version" >/dev/null 2>&1 &&
-			mv "$tmp/gremlins" "$bin"
-		rm -rf "$tmp"
-	fi
-	[[ -x "$bin" ]] || { echo "scaffold: could not install gremlins $version into $tools" >&2; return 1; }
 	mkdir -p "$dest/.bin"
-	cp -c "$bin" "$dest/.bin/gremlins" 2>/dev/null ||
-		cp --reflink=auto "$bin" "$dest/.bin/gremlins" 2>/dev/null ||
-		cp "$bin" "$dest/.bin/gremlins"
+	GOBIN="$dest/.bin" go install "github.com/go-gremlins/gremlins/cmd/gremlins@$version" >/dev/null 2>&1 ||
+		{ echo "scaffold: could not build gremlins $version into $dest/.bin" >&2; return 1; }
+}
+
+# refuse_gremlins_on_path — removes any gremlins binary from the suite's tool
+# cache. Then it fails when the agent can still get a gremlins binary: on
+# PATH, in GOPATH/bin, or in a scaffold dir's .bin. A case that measures the
+# path without the mutation tool is not valid then. A scaffold dir holds
+# .bin/gremlins from the start of a mutation-leaf-kill run until its postcheck.
+refuse_gremlins_on_path() {
+	local tools="${XDG_CACHE_HOME:-$HOME/.cache}/ldd-evals/go-tools" found
+	rm -f "$tools"/gremlins-*
+	if found=$(command -v gremlins); then
+		echo "scaffold: gremlins is on PATH at $found; remove it, or take its folder off PATH, to run this case" >&2
+		return 1
+	fi
+	# An agent puts GOPATH/bin on its PATH when it looks for a Go tool.
+	found="$(go env GOPATH 2>/dev/null | cut -d: -f1)/bin/gremlins"
+	if [[ -e "$found" ]]; then
+		echo "scaffold: gremlins is in GOPATH/bin at $found; remove it to run this case" >&2
+		return 1
+	fi
+	found=$(compgen -G "${TMPDIR:-/tmp}/ldd-eval-*/.bin/gremlins" || true)
+	if [[ -n "$found" ]]; then
+		echo "scaffold: scaffold dirs hold gremlins; wait for their runs to end, or delete them, to run this case:" >&2
+		echo "$found" >&2
+		return 1
+	fi
 }

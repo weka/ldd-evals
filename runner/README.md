@@ -72,7 +72,10 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
   `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_EFFORT`, which would override the recorded level. The agent also runs without the
   machine's claude.ai account: `ENABLE_CLAUDEAI_MCP_SERVERS=false` and `--settings` turn off its connectors,
   synced skills and plugins, and messages from other sessions, and `--disallowedTools ListAgents` hides the
-  other local sessions. A trace is committed evidence, so none of these may reach it. `LDD_INSTALLED_PLUGINS` points
+  other local sessions. A trace is committed evidence, so none of these may reach it. `GOBIN` points at a
+  temporary folder that the runner deletes when the run ends, so a binary the agent installs with `go install`
+  does not stay in the host's `GOPATH/bin` for a later run to find.
+  `LDD_INSTALLED_PLUGINS` points
   at `/dev/null`, so the plugin's scripts find no installed plugin: a generic plugin that finds one hands it the
   files of its language, and the run then measures that plugin. A `PreToolUse` hook in `--settings` blocks
   each tool call whose input names a path under `~/.claude/plugins` (a marketplace clone or the plugin cache),
