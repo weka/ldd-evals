@@ -21,7 +21,7 @@ TypeScript + React suite `../linter-driven-development/ts-react-linter-driven-de
 
 ## Layout
 
-    Taskfile.yaml        build · test · lint · docs:check · includes go:, py: and ts-react:
+    Taskfile.yaml        build · test · lint · docs:check · taskfiles:check · includes go:, py: and ts-react:
     runner/              ldd-eval, the language-neutral runner (Go)
     go/                  the Go suite: go-mini, manifest, cases, scaffold, postcheck
     py/                  the Python suite: py-mini, the same 156 ids with Python anchors, cases, scaffold, postcheck

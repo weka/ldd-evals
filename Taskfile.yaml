@@ -9,12 +9,16 @@ includes:
     taskfile: ts-react/Taskfile.yaml
 
 vars:
-  # Path to the plugin directory a run measures. Each suite's Taskfile defaults
-  # its own PLUGIN to the sibling checkout of weka/linter-driven-development and lets
-  # PLUGIN=<dir> on the command line win. The include must not set PLUGIN: a
-  # var passed through an include's vars block shadows the command line for
-  # every task in that suite, so PLUGIN=<dir> would be ignored.
-  GO_PLUGIN: '{{.PLUGIN | default (printf "%s/../linter-driven-development/go-linter-driven-development" .ROOT_DIR)}}'
+  # Vars that every suite shares. PLUGIN, OUT and CMD_PREFIX have a default per suite,
+  # so no Taskfile may define a global var with one of these names: the suites read
+  # the value from the command line or the environment and apply their own default.
+  TIER: '{{.TIER | default "cheap"}}'
+  CAP: '{{.CAP | default "60"}}'
+  # Optional glob over case names, forwarded as --case.
+  CASE: '{{.CASE | default ""}}'
+  CASE_FLAG: '{{if .CASE}}--case {{.CASE | shellQuote}}{{end}}'
+  # RESUME=1 reuses every run under OUT/<TIER> that already has a result.json.
+  RESUME_FLAG: '{{if .RESUME}}--resume{{end}}'
   # Agent model. Always pinned on the command line so a baseline names it.
   MODEL: '{{.MODEL | default "claude-sonnet-5"}}'
   # Agent effort level, pinned for the same reason. Models differ in their default
@@ -64,8 +68,15 @@ tasks:
 
   docs:check:
     desc: Run the Go plugin's documentation conformance gate over this repository
+    vars:
+      GATE_PLUGIN: '{{.PLUGIN | default (printf "%s/../linter-driven-development/go-linter-driven-development" .ROOT_DIR)}}'
     cmds:
-      - bash scripts/check-docs.sh {{.GO_PLUGIN}}
+      - bash scripts/check-docs.sh {{.GATE_PLUGIN}}
+
+  taskfiles:check:
+    desc: Fail when a suite task can take another suite's defaults. Free, starts no run.
+    cmds:
+      - bash scripts/check-taskfiles.sh
 
   leaks:check:
     desc: Fail when a tracked file holds a home path, a Weka email, a connector tool name, a credential or a trace
