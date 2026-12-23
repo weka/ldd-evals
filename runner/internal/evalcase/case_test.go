@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/evalcase"
 	"github.com/weka/ldd-evals/runner/internal/grade"
 )
@@ -178,6 +179,20 @@ func sortedByName(graders []grade.Grader) bool {
 	return true
 }
 
+func TestLoad_Effort(t *testing.T) {
+	t.Parallel()
+	for front, want := range map[string]effort.Level{"name: scratch": "", "effort: medium": effort.Medium} {
+		_, caseDir := scratchEvals(t, map[string]string{"prompt.md": "---\n" + front + "\n---\nbody\n", "graders/g.md": regexGrader})
+		c, err := evalcase.Load(caseDir)
+		if err != nil {
+			t.Fatalf("Load with %q: %v", front, err)
+		}
+		if c.Effort != want {
+			t.Errorf("Effort with %q = %q, want %q", front, string(c.Effort), string(want))
+		}
+	}
+}
+
 func TestLoad_Defaults(t *testing.T) {
 	t.Parallel()
 	c, err := evalcase.Load(filepath.Join(suiteDir, "minimal"))
@@ -255,6 +270,7 @@ func TestLoad_Error(t *testing.T) {
 		{name: "empty body", files: map[string]string{"prompt.md": "---\nname: x\n---\n\n"}, wantErr: evalcase.ErrEmptyPrompt},
 		{name: "zero runs", files: map[string]string{"prompt.md": "---\nruns: 0\n---\nbody\n"}, wantErr: evalcase.ErrBadValue},
 		{name: "negative timeout", files: map[string]string{"prompt.md": "---\ntimeout_seconds: -1\n---\nbody\n"}, wantErr: evalcase.ErrBadValue},
+		{name: "unknown effort", files: map[string]string{"prompt.md": "---\neffort: huge\n---\nbody\n"}, wantErr: effort.ErrUnknownLevel},
 		{name: "invalid case.yaml", files: map[string]string{"prompt.md": minimalPrompt, "case.yaml": "tier: [unclosed\n"}},
 		{name: "missing scaffold", files: map[string]string{"prompt.md": minimalPrompt, "case.yaml": "context:\n  scaffold_script: ./nope.sh\n", "graders/g.md": regexGrader}},
 		{name: "no graders", files: map[string]string{"prompt.md": minimalPrompt}, wantErr: evalcase.ErrNoGraders},

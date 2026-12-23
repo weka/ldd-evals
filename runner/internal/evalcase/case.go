@@ -17,6 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/weka/ldd-evals/runner/internal/effort"
 	"github.com/weka/ldd-evals/runner/internal/frontmatter"
 	"github.com/weka/ldd-evals/runner/internal/grade"
 )
@@ -58,6 +59,7 @@ type Case struct {
 	Timeout            time.Duration
 	AllowedTools       []string
 	Model              string
+	Effort             effort.Level // zero = the case names none
 	AppendSystemPrompt string
 	ScaffoldScript     string
 	Postcheck          string
@@ -82,6 +84,7 @@ type promptFront struct {
 	TimeoutSeconds     *int     `yaml:"timeout_seconds"`
 	AllowedTools       []string `yaml:"allowed_tools"`
 	Model              string   `yaml:"model"`
+	Effort             string   `yaml:"effort"`
 	AppendSystemPrompt string   `yaml:"append_system_prompt"`
 }
 
@@ -192,6 +195,10 @@ func loadPrompt(caseDir string) (Case, error) {
 }
 
 func (fm promptFront) toCase(caseDir, body string) (Case, error) {
+	level, err := effort.Parse(fm.Effort)
+	if err != nil {
+		return Case{}, fmt.Errorf("evalcase: %s/prompt.md: %w", caseDir, err)
+	}
 	c := Case{
 		Name:               strings.TrimSpace(fm.Name),
 		Dir:                caseDir,
@@ -202,6 +209,7 @@ func (fm promptFront) toCase(caseDir, body string) (Case, error) {
 		Timeout:            time.Duration(orDefault(fm.TimeoutSeconds, defaultTimeoutSeconds)) * time.Second,
 		AllowedTools:       fm.AllowedTools,
 		Model:              strings.TrimSpace(fm.Model),
+		Effort:             level,
 		AppendSystemPrompt: fm.AppendSystemPrompt,
 		ScaffoldScript:     filepath.Join(filepath.Dir(caseDir), defaultScaffold),
 		Sources:            grade.DefaultSourceFilter(),
