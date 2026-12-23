@@ -5,38 +5,36 @@ version: '3'
 # can hold a cheap and a medium run side by side, which is how a baseline is
 # laid out.
 
+# Task merges the global vars of every included Taskfile into one set, in no fixed
+# order. So each global var here carries the suite's prefix (GO_), and a var that
+# all suites share lives in the root Taskfile. scripts/check-taskfiles.sh checks it.
+
 vars:
   # The plugin directory this run measures: PLUGIN=<dir> on the command line,
   # else the Go plugin in a sibling checkout of weka/linter-driven-development.
-  PLUGIN: '{{.PLUGIN | default (printf "%s/../linter-driven-development/go-linter-driven-development" .ROOT_DIR)}}'
-  TIER: '{{.TIER | default "cheap"}}'
-  CAP: '{{.CAP | default "60"}}'
-  OUT: '{{.OUT | default (now | date "20060102-150405" | printf "results/go-%s")}}'
-  # Optional glob over case names, forwarded as --case.
-  CASE: '{{.CASE | default ""}}'
-  CASE_FLAG: '{{if .CASE}}--case {{.CASE | shellQuote}}{{end}}'
-  # RESUME=1 reuses every run under OUT/<TIER> that already has a result.json.
-  RESUME_FLAG: '{{if .RESUME}}--resume{{end}}'
-  EVALS_DIR: '{{.PLUGIN}}/evals'
-  # The plugin's slash-command prefix (go-ldd, ldd, py-ldd). Case prompts and
-  # graders carry the token {{cmd_prefix}}; the cases task writes the real
-  # prefix into the copy under EVALS_DIR. Default: read from the plugin's own
-  # commands directory, so a run against another plugin built from the same
-  # core needs only PLUGIN=<dir>; CMD_PREFIX=<prefix> on the command line wins.
-  CMD_PREFIX:
-    sh: '{{if .CMD_PREFIX}}printf %s {{.CMD_PREFIX | shellQuote}}{{else}}ls {{.PLUGIN | shellQuote}}/commands | sed -n "s/-review\\.md$//p"{{end}}'
+  GO_PLUGIN: '{{.PLUGIN | default (printf "%s/../linter-driven-development/go-linter-driven-development" .ROOT_DIR)}}'
+  GO_OUT: '{{.OUT | default (now | date "20060102-150405" | printf "results/go-%s")}}'
+  GO_EVALS_DIR: '{{.GO_PLUGIN}}/evals'
 
 tasks:
   cases:
     desc: Copy the suite into <plugin>/evals (ignored there) so cases sit below the plugin
+    vars:
+      # The plugin's slash-command prefix (go-ldd, ldd, py-ldd). Case prompts and
+      # graders carry the token {{cmd_prefix}}; the cases task writes the real
+      # prefix into the copy under GO_EVALS_DIR. Default: read from the plugin's own
+      # commands directory, so a run against another plugin built from the same
+      # core needs only PLUGIN=<dir>; CMD_PREFIX=<prefix> on the command line wins.
+      SUITE_CMD_PREFIX:
+        sh: '{{if .CMD_PREFIX}}printf %s {{.CMD_PREFIX | shellQuote}}{{else}}ls {{.GO_PLUGIN | shellQuote}}/commands | sed -n "s/-review\\.md$//p"{{end}}'
     cmds:
-      - mkdir -p {{.EVALS_DIR}}
+      - mkdir -p {{.GO_EVALS_DIR}}
       # Clear the copy first: rsync --delete with several sources leaves files the
       # sources do not name, so a plugin that both suites measure (the generic one)
       # would keep the other suite's graders beside this one's. The README stays.
-      - find {{.EVALS_DIR}} -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} +
-      - rsync -a --delete --exclude=/README.md --exclude=.bin go/cases/ go/scaffold go/postcheck go/fixture {{.EVALS_DIR}}/
-      - bash scripts/set-cmd-prefix.sh {{.EVALS_DIR}} {{.CMD_PREFIX}}
+      - find {{.GO_EVALS_DIR}} -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} +
+      - rsync -a --delete --exclude=/README.md --exclude=.bin go/cases/ go/scaffold go/postcheck go/fixture {{.GO_EVALS_DIR}}/
+      - bash scripts/set-cmd-prefix.sh {{.GO_EVALS_DIR}} {{.SUITE_CMD_PREFIX}}
 
   manifest:
     desc: Check violations.yaml and the postcheck's assertion counts against the fixture
@@ -55,16 +53,16 @@ tasks:
     cmds:
       - >-
         bin/ldd-eval run --tag {{.TIER}} --model {{.MODEL}} --effort {{.EFFORT}} --max-cost-usd {{.CAP}}
-        --keep-temp --plugin-dir {{.PLUGIN}} --out {{.OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.RESUME_FLAG}} {{.EVALS_DIR}}
+        --keep-temp --plugin-dir {{.GO_PLUGIN}} --out {{.GO_OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.RESUME_FLAG}} {{.GO_EVALS_DIR}}
 
   regrade:
     desc: Re-apply the current graders to the traces under OUT/<TIER>. Free except llm judges.
     deps: [':build', cases]
     cmds:
       - >-
-        bin/ldd-eval regrade --tag {{.TIER}} --out {{.OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.EVALS_DIR}}
+        bin/ldd-eval regrade --tag {{.TIER}} --out {{.GO_OUT}}/{{.TIER}} {{.CASE_FLAG}} {{.GO_EVALS_DIR}}
 
   baseline:
     desc: Promote the run under OUT to baselines/go-<plugin version>-<plugin sha> (NAME=<dir> overrides, e.g. generic-gomini-0.1.0-<sha>)
     cmds:
-      - '{{if .NAME}}BASELINE_NAME={{.NAME | shellQuote}} {{end}}bash scripts/promote-baseline.sh {{.OUT}} {{.PLUGIN}}'
+      - '{{if .NAME}}BASELINE_NAME={{.NAME | shellQuote}} {{end}}bash scripts/promote-baseline.sh {{.GO_OUT}} {{.GO_PLUGIN}}'
