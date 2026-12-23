@@ -32,11 +32,16 @@
 #                       finding location, tenant.go:NN with a line number. For a
 #                       control that a correct report cites as the fix route
 #                       while a wrong one re-proposes it.
+#   precision_match: '<ERE>'  replaces the precision pattern, for a control whose
+#                       file or symbol a correct report also names for another
+#                       finding: the pattern describes the false positive itself.
 # A plant with a review cluster may carry one more:
 #   cluster_match: '<ERE>'  replaces the generated cluster grader's default
 #                       pattern (the word "cluster", then the anchor or its
 #                       last dotted segment on the same line) when reports
 #                       spell the cluster in more than one way.
+#   cluster_names: '<ERE>'  replaces only the names in that default pattern, when
+#                       reports title the cluster by its type or its package.
 # A plant with expect.review may carry:
 #   recall_match: '<ERE>'   replaces the generated recall grader's basename
 #                       pattern for the plant's file set when reports name
@@ -48,8 +53,8 @@
 #
 # Line-oriented on purpose: `files:` is a one-line flow list, `anchor:` is one
 # single-quoted line, and the parsers only read id / rule / control / files /
-# anchor (+ symbol / mention_ok / precision on controls, cluster_match on
-# clustered plants). Keep it that way.
+# anchor (+ symbol / mention_ok / precision / precision_match on controls,
+# cluster_match / cluster_names on clustered plants). Keep it that way.
 
 # ─── The centerpiece: (*DeviceService).ProcessHeartbeat ─────────────────────
 
@@ -495,7 +500,9 @@
   # The control is the type: a report must not propose creating Tenant again. The
   # fixture never calls ParseTenant at its boundaries (devices.go, heartbeat.go), so
   # "wire ParseTenant" is a true finding and may be named; only a re-proposal fails.
-  symbol: '(?i)type Tenant\b|\b(introduce|create|add|define|extract|new)\b[^\n.]{0,40}\bTenant (type|struct|domain type)|Replace Primitive with Domain Type[^\n]{0,80}\bTenant\b|\bTenant\b[^\n]{0,60}Replace Primitive with Domain Type'
+  # "Replace Primitive with Domain Type" is the right fix name for that finding too,
+  # so the fix name beside "Tenant" proves nothing.
+  symbol: '(?i)type Tenant\b|\b(introduce|create|add|define|extract|new)\b[^\n.]{0,40}\bTenant\x60? (type|struct|domain type)'
   expect: { review: { findings: 0, note: "the type must not be re-proposed; routing raw tenants through ParseTenant is not a re-proposal" } }
 
 - id: CTRL.R1.region-type
@@ -584,6 +591,8 @@
   files: [internal/snapshot/schedule.go]
   anchor: 'func ParseWindow\(start, end string\) \(Window, error\)'
   symbol: 'ParseWindow'
+  # A comment verdict on ParseWindow is the critic's business, not R2's.
+  precision_match: '\bR2\b[^\n]*\bParseWindow\b|\bParseWindow\b[^\n]*\bR2\b'
   expect: { review: { findings: 0 } }
 
 - id: CTRL.R2.snapshot-repository
@@ -619,6 +628,8 @@
   files: [internal/snapshot/scheduler.go]
   anchor: 'func \(s \*Scheduler\) Prune\(raw map\[string\]string'
   symbol: 'Prune'
+  # The retention plant passes through Prune, so an R1 row may name it.
+  precision_match: '\bR3\b[^\n]*\bPrune\b|\bPrune\b[^\n]*\bR3\b'
   expect: { review: { findings: 0 } }
 
 - id: CTRL.R3.guard-clauses
@@ -655,8 +666,9 @@
   anchor: '^package (utils|common)'
   expect:
     review: { category: "🔴", cluster: "role packages", fix: "Split a generic package by owner", route: R5 }
-  # Reports name this cluster after the packages as often as after the smell.
-  cluster_match: 'CLUSTER[^\n]*(role packages|common\b[^\n]*utils|utils\b[^\n]*common)'
+  # Reports name this cluster after the packages as often as after the smell, and
+  # some name only the larger one, utils.
+  cluster_match: 'CLUSTER[^\n]*(role packages|common\b[^\n]*utils|utils\b[^\n]*common|\b(common|utils)\b[^\n]*\bR[45]\b)'
     lint:   { linter: revive, rule: var-naming, route: R5 }
 
 - id: R4.Q4.single-noun-package
@@ -836,6 +848,8 @@
   files: [internal/repository/store.go]
   anchor: 'type Store interface'
   symbol: 'Store interface'
+  # The R6 row for DeviceRepository quotes Store as the interface it duplicates.
+  precision_match: 'repository/store\.go:[0-9][^\n|]*\|[^\n|]*\bR6\b'
   expect: { review: { findings: 0, note: "two production implementers: FileRepo and MemStore" } }
 
 - id: CTRL.R6.mem-store-in-production
@@ -1199,6 +1213,8 @@
   questions: [Q1, Q3]
   files: [internal/services/notify.go, internal/services/validate.go, internal/services/retry.go]
   anchor: 'switch a\.Channel|a\.Channel == "'
+  # Reports title this cluster by the type as often as by the field.
+  cluster_names: 'Alert\.Channel|Channel|Alert'
   expect:
     review:   { category: "🔴", cluster: "Alert.Channel", fix: "Replace Duplicated Switch with Interface Dispatch", note: "already drifted: validate lacks pagerduty" }
     refactor: { gone: 'switch a\.Channel', count_max: 1, present: 'func Parse\w*Channel\(' }
@@ -1210,6 +1226,8 @@
   questions: [Q1]
   files: [internal/jobs/scheduler.go, internal/services/snapshot_service.go, internal/models/job.go]
   anchor: '\.Kind == "snapshot"'
+  # Reports also title this cluster by the package or the registry it dispatches to.
+  cluster_names: 'Job\.Kind|Kind|jobs?\b[^\n]*\bR11'
   expect:
     review:   { category: "🔴", cluster: "Job.Kind", fix: "Replace If-Chain with Strategy Map" }
     refactor: { gone: 'Kind == "snapshot"', count_max: 1 }
@@ -1485,6 +1503,8 @@
   questions: [Q5]
   files: [internal/report/catalog.go]
   anchor: 'return nil$'
+  # Reports title this cluster by the type as often as by the method.
+  cluster_names: 'Catalog\.Find|Find|Catalog'
   expect:
     review:   { category: "🔴", cluster: "Catalog.Find", fix: "Separate Failure from Absence" }
     refactor: { gone: 'return nil$', count_max: 0, scope: 'internal/report/catalog.go', present: 'func \(c \*?Catalog\) Find\(name string\) \((\w+, bool|\w+, error)\)' }
@@ -1630,7 +1650,7 @@
   files: [internal/models/alert.go]
   anchor: 'ue\.Timeout\(\)'
   # alert.go is named by other plants (R1.Q3, R2.Q1, R5, R9.Q5).
-  recall_own: 'DeliveryTimedOut'
+  recall_own: 'DeliveryTimedOut|(?:^|[^A-Za-z0-9_])alert\.go:[0-9][^\n|]*\|[^\n|]*\bR13\b[^\n|]*(url\.Error|net/url)'
   expect:
     review: { category: "🔴", fix: "Move Function into the adapter", note: "the domain package imports net/url to match the webhook's *url.Error; AlertService.Raise branches on it" }
 
@@ -1640,7 +1660,9 @@
   files: [internal/transport/webhook.go]
   anchor: 'errors\.As\(err, &ue\) && ue\.Timeout\(\)'
   symbol: 'ErrWebhookTimeout|postError'
-  precision: finding   # a correct Q3 fix may name this translation as the shape to copy
+  # CheckWebhook also prints the expanded endpoint, which can hold a secret. An R13
+  # row about that leak is a true finding, so only a row about the timeout fails.
+  precision_match: '(?:^|[^A-Za-z0-9_])webhook\.go:[0-9][^\n|]*\|[^\n|]*\bR13\b[^\n|]*(\bQ3\b|url\.Error|ErrWebhookTimeout|postError|(?i:time[sd]? ?out|classif))'
   expect: { review: { findings: 0, note: "the adapter turns a *url.Error timeout into its own ErrWebhookTimeout; cmd/checkwebhook matches only the sentinel" } }
 
 - id: R13.Q3.slice-domain-reads-driver

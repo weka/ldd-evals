@@ -389,3 +389,54 @@ func TestLLM_Grade_DirFocusHonoursTheSourceFilter(t *testing.T) {
 		t.Errorf("empty dir outcome = %+v, want a read-focus failure naming the filter", out)
 	}
 }
+
+// The fake judge replies with the "### <path>" headings it was shown.
+func TestLLM_Grade_TreeFocusReadsSubpackages(t *testing.T) {
+	bin := t.TempDir()
+	script := "#!/bin/bash\nfiles=$(grep '^### ' | cut -c5- | tr '\\n' ' ')\n" +
+		"echo \"{\\\"result\\\":\\\"saw: ${files}\\\\nVERDICT: PASS\\\"}\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake: %v", err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	judge, err := grade.NewJudge("m")
+	if err != nil {
+		t.Fatalf("NewJudge: %v", err)
+	}
+	tree := writeTree(t, map[string]string{
+		"pkg/client.go":              "package pkg\n",
+		"pkg/client_test.go":         "package pkg_test\n",
+		"pkg/endpoint/addr.go":       "package endpoint\n",
+		"pkg/endpoint/addr_test.go":  "package endpoint_test\n",
+		"pkg/endpoint/deep/x.go":     "package deep\n",
+		"pkg/testdata/not_source.md": "x\n",
+		"other/y.go":                 "package other\n",
+	})
+	for path, want := range map[string]string{
+		"pkg":     "saw: pkg/client.go \n",
+		"pkg/...": "saw: pkg/client.go pkg/endpoint/addr.go pkg/endpoint/deep/x.go \n",
+	} {
+		focus, err := grade.FocusFiles([]string{path})
+		if err != nil {
+			t.Fatalf("FocusFiles(%q): %v", path, err)
+		}
+		g, err := grade.NewLLM("art", "c", "", focus)
+		if err != nil {
+			t.Fatalf("NewLLM: %v", err)
+		}
+		if out := g.Grade(context.Background(), grade.Subject{Dir: tree, OutDir: t.TempDir(), Judge: judge}); !out.Passed || !strings.Contains(out.Detail, want) {
+			t.Errorf("focus %q outcome = %+v, want a judge that %q", path, out, want)
+		}
+	}
+	for path, want := range map[string]string{
+		"missing/...":       "read focus file",
+		"pkg/testdata/...":  "no non-test source files",
+		"pkg/client.go/...": "is not a directory",
+	} {
+		focus, _ := grade.FocusFiles([]string{path})
+		g, _ := grade.NewLLM("art", "c", "", focus)
+		if out := g.Grade(context.Background(), grade.Subject{Dir: tree}); out.Passed || !strings.Contains(out.Detail, want) {
+			t.Errorf("focus %q outcome = %+v, want a failure that says %q", path, out, want)
+		}
+	}
+}
