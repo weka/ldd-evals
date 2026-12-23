@@ -20,9 +20,8 @@ import (
 )
 
 const (
-	defaultModel      = "claude-sonnet-5"
-	defaultJudgeModel = "claude-haiku-4-5"
-	dirPerm           = 0o755
+	defaultModel = "claude-sonnet-5"
+	dirPerm      = 0o755
 )
 
 // ErrBudgetExceeded is returned by Run when cumulative cost passes --max-cost-usd.
@@ -46,7 +45,7 @@ type Options struct {
 	OutDir     string    // default: <EvalsDir>/results/<timestamp>
 	Model      string    // default: the case's model, else claude-sonnet-5
 	Effort     string    // default: the case's effort, else effort.Default
-	JudgeModel string    // default: claude-haiku-4-5
+	JudgeModel string    // default: grade.DefaultJudgeModel
 	CaseGlob   string    // path.Match glob over case names; empty = all
 	Tag        string    // keep only cases with this tag; empty = all
 	Runs       int       // 0 = the case's runs
@@ -123,7 +122,7 @@ func resolveOptions(opts Options) (Options, error) {
 		opts.OutDir = filepath.Join(abs, "results", opts.Now.Format("20060102-150405"))
 	}
 	if opts.JudgeModel == "" {
-		opts.JudgeModel = defaultJudgeModel
+		opts.JudgeModel = grade.DefaultJudgeModel
 	}
 	if opts.Progress == nil {
 		opts.Progress = io.Discard

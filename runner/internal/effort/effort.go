@@ -4,6 +4,7 @@ package effort
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -24,6 +25,23 @@ const (
 // Default is the level of a run that chooses none: the default of
 // claude-sonnet-5, which the baselines recorded without a level ran on.
 const Default = High
+
+// levelVar and subagentLevelVar set an effort level from the environment. The
+// first wins over --effort and over a plugin's own effort settings, the second
+// sets the level of a subagent that names none.
+const (
+	levelVar         = "CLAUDE_CODE_EFFORT_LEVEL"
+	subagentLevelVar = "CLAUDE_CODE_SUBAGENT_EFFORT"
+)
+
+// WithoutOverrides returns a copy of the KEY=value entries without the
+// variables that would override the --effort a claude process is started with.
+func WithoutOverrides(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return name == levelVar || name == subagentLevelVar
+	})
+}
 
 // ErrUnknownLevel is returned for a level that claude does not accept.
 var ErrUnknownLevel = errors.New("effort: level must be low, medium, high, xhigh or max")

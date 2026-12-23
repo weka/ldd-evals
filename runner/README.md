@@ -22,7 +22,7 @@ Every run spends real money. Smoke first:
 | `--runs` | case `runs` (3) | runs per case |
 | `--model` | case `model`, else `claude-sonnet-5` | agent model; always pinned on the command line |
 | `--effort` | case `effort`, else `high` | agent effort level: `low`, `medium`, `high`, `xhigh` or `max`; always pinned on the command line and recorded as `effort` in result.json |
-| `--judge-model` | `claude-haiku-4-5` | model for `llm` graders |
+| `--judge-model` | `claude-haiku-5-5` | model for `llm` graders; always runs at effort `medium` |
 | `--plugin-dir` | required for `run` | the plugin a run measures; the agent gets a temp copy of it without the evals directory, so it cannot read the graders. The scaffold's `.bin` directory goes first on the agent's `PATH` |
 | `--keep-temp` | off | keep scaffold dirs; path recorded as `scaffold_dir` in result.json |
 | `--resume` | off | with `--out`, reuse every run that already has a `result.json` and execute only the rest; a killed tier continues where it stopped, and reused cost still counts against `--max-cost-usd`. Fails with exit 3, before any agent starts, when a selected case has a run recorded at another effort level or at none |
@@ -42,7 +42,7 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
 - `tool_order`: the first `before` call must precede the first `after` call, and both must occur.
 - `llm` judge votes **2-of-3** like plugin-eval: `claude -p --model <judge> --tools ""` calls whose replies must end with
   `VERDICT: PASS|FAIL`, stopping once two agree (a unanimous verdict costs two calls, a split one three). The grader's
-  detail carries the tally (`judge claude-haiku-4-5 (PASS,FAIL,PASS): …`), `judge-<grader>.txt` holds every vote, and
+  detail carries the tally (`judge claude-haiku-5-5 (PASS,FAIL,PASS): …`), `judge-<grader>.txt` holds every vote, and
   the summed cost is `judge_cost_usd` in result.json and counts against `--max-cost-usd`. Baselines up to
   go-2.10.0-5828c34 were graded by a single vote.
   `focus` names what the judge reads: `last_message` (default), `{source: file, path: <rel>}`, or
@@ -56,7 +56,8 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
   Sonnet 5.6 and Opus 5.6. The default here is `high`, so a change of model alone changes only the model. A level name
   does not stand for the same amount of reasoning on two models. result.json records the level the runner asked for:
   an organization's effort cap can lower it, and a skill or subagent that sets its own `effort` runs at that. A
-  result without `effort` was recorded before the runner pinned it. The judge gets no `--effort`.
+  result without `effort` was recorded before the runner pinned it. The judge runs at `medium` on every
+  machine: the runner passes the level and removes the same two effort variables from the judge's environment.
 - `is_error` results get a failing synthetic `execution` grader; timeouts/incomplete traces set `error` and skip grading.
   On a timeout the runner sends claude SIGINT. claude then writes a result event, so the run keeps its cost,
   turns and segments, and the cost counts toward `--max-cost-usd`. When claude writes no result event in 10
