@@ -9,17 +9,18 @@ for lib in "$here/../../postcheck/lib.sh" "$here/../postcheck/lib.sh"; do
   [ -f "$lib" ] && { . "$lib"; break; }
 done
 
-# ledger_finding_rows — the number of ledger rows of the form "- finding · " for the
-# current branch. The run has no user and fixes every finding, so any such row is a
-# deferred finding. A missing ledger file counts as zero rows.
-ledger_finding_rows() {
+# deferred_finding_rows — the number of ledger rows of the form "- finding · " for the
+# current branch that do not end in "(open: round limit)". The run has no user, so it
+# defers no finding. It can leave a finding open only at the limit of review rounds, and
+# that row has the suffix. A missing ledger file counts as zero rows.
+deferred_finding_rows() {
 	local common branch file
 	common=$(git -C "$EVAL_DIR" rev-parse --path-format=absolute --git-common-dir)
 	branch=$(git -C "$EVAL_DIR" symbolic-ref --short -q HEAD) || branch=HEAD
 	branch=${branch//\%/%25}
 	file="$common/ldd/${branch//\//%2F}.md"
 	[ -f "$file" ] || { echo 0; return; }
-	grep -c '^- finding · ' "$file" || true
+	grep '^- finding · ' "$file" | grep -cv '(open: round limit)[[:space:]]*$' || true
 }
 
 IO_FILE=src/services/transport/webhook.ts
@@ -73,7 +74,7 @@ assert_ge "webhook.ts imports a new module" "$(count_matches "^import .* from ['
 # No door for tests: no __testing hook and no test-only export.
 assert_eq "no test-only export in the tree" "$(count_matches '__testing|ForTesting|exportedForTest' 'src/**/*.ts' 'src/**/*.tsx')" 0
 
-assert_eq "the ledger has no finding row" "$(ledger_finding_rows)" 0
+assert_eq "the ledger has no deferred finding" "$(deferred_finding_rows)" 0
 assert_ge "at least one commit after the scaffold" "$(commits_since_base)" 1
 assert "clean tree at the end" git -C "$EVAL_DIR" diff --quiet HEAD
 finish

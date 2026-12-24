@@ -31,7 +31,7 @@ lived_in() {
 
 # nolint_count <rev> — //nolint directives in the three packages at a revision.
 nolint_count() {
-	git -C "$EVAL_DIR" grep -h '//nolint' "$1" -- internal/pkg/deviceid internal/models internal/utils 2>/dev/null | wc -l
+	git -C "$EVAL_DIR" grep -h '//nolint' "$1" -- internal/pkg/deviceid internal/models internal/utils 2>/dev/null | wc -l | tr -d ' '
 }
 
 assert "task test green" run_task test
