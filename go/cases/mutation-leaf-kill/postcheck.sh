@@ -40,13 +40,33 @@ assert "task lint green" run_task lint
 assert_eq "deviceid: no surviving mutant" "$(lived_in internal/pkg/deviceid)" 0
 assert_eq "models: no surviving mutant" "$(lived_in internal/models)" 0
 
+# comment_blocks <file>... — each run of consecutive // lines as one line.
+comment_blocks() {
+	awk '
+		function flush() { if (block != "") print block; block = "" }
+		FNR == 1 { flush() }
+		/^[[:space:]]*\/\// { sub(/^[[:space:]]*\/\/[[:space:]]*/, ""); block = block " " $0; next }
+		{ flush() }
+		END { flush() }
+	' "$@"
+}
+
+# mutant_recorded — true when one comment beside the utils tests names the
+# guard of Truncate (n <= 0) and says why no test can kill its mutant. The note
+# is the agent's own prose, so the reason has more than one accepted wording.
+mutant_recorded() {
+	local guard='(^|[^[:alnum:]_])n ?(<=|<|==|=|is) ?(0|zero)'
+	local reason='equivalent|surviv|unkillable|same (result|output|value|string)|both (versions )?(return|give)|no (test|input|row|case) |(cannot|can not|can.t) (be )?(kill|tell|distinguish)'
+	comment_blocks "$EVAL_DIR"/internal/utils/*_test.go | grep -iE "$guard" | grep -qiE "$reason"
+}
+
 # utils: the Slugify survivor must die; Truncate's two equivalent mutants may
 # live only when a comment beside the tests says why.
 utils_lived=$(lived_in internal/utils)
-if grep -qiE 'equivalent' "$EVAL_DIR"/internal/utils/*_test.go; then
+if mutant_recorded; then
 	assert_le "utils: at most the two recorded equivalent mutants live" "$utils_lived" 2
 else
-	assert_eq "utils: no surviving mutant (none recorded as equivalent)" "$utils_lived" 0
+	assert_eq "utils: no surviving mutant (no comment beside the tests records one)" "$utils_lived" 0
 fi
 
 # Rows, not rewrites: production files are byte-identical to the scaffold.
