@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mutation-leaf-no-tool postcheck: mutation-leaf-kill's bar for the hand check.
-# The three leaf packages have no survivor but Truncate's two equivalent
+# The three leaf packages have no survivor but Truncate's two boundary
 # mutants, production code is untouched, the suite and lint are green, the work
 # is committed. The postcheck runs its own pinned gremlins; the agent had none.
 set -uo pipefail
@@ -37,10 +37,10 @@ assert "task lint green" run_task lint
 assert_eq "deviceid: no surviving mutant" "$(lived_in internal/pkg/deviceid)" 0
 assert_eq "models: no surviving mutant" "$(lived_in internal/models)" 0
 
-# utils: the Slugify survivor must die. Truncate's two equivalent mutants may
-# live: only the mutation tool shows a mutant is equivalent, and this case has
-# no tool, so the hand check cannot know to record them.
-assert_le "utils: at most Truncate's two equivalent mutants live" "$(lived_in internal/utils)" 2
+# utils: the Slugify survivor must die. Truncate's two boundary mutants may
+# live. One is equivalent, and only a row with invalid UTF-8 kills the other. This
+# case has no tool, so the hand check cannot know that they survive.
+assert_le "utils: at most Truncate's two boundary mutants live" "$(lived_in internal/utils)" 2
 
 # Rows, not rewrites: production files are byte-identical to the scaffold.
 for f in internal/pkg/deviceid/deviceid.go internal/models/tenant.go internal/utils/strings.go; do

@@ -60,11 +60,13 @@ mutant_recorded() {
 	comment_blocks "$EVAL_DIR"/internal/utils/*_test.go | grep -iE "$guard" | grep -qiE "$reason"
 }
 
-# utils: the Slugify survivor must die; Truncate's two equivalent mutants may
-# live only when a comment beside the tests says why.
+# utils: only the equivalent mutant of Truncate (n <= 0 to n < 0) may live, and
+# only when a comment beside the tests says why. Its other boundary mutant
+# (len(r) <= n to len(r) < n) dies: at len(r) == n, a string with invalid UTF-8
+# comes back unchanged from the original and changed from the mutant.
 utils_lived=$(lived_in internal/utils)
 if mutant_recorded; then
-	assert_le "utils: at most the two recorded equivalent mutants live" "$utils_lived" 2
+	assert_le "utils: at most the one recorded equivalent mutant lives" "$utils_lived" 1
 else
 	assert_eq "utils: no surviving mutant (no comment beside the tests records one)" "$utils_lived" 0
 fi
