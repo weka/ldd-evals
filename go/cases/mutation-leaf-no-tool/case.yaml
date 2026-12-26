@@ -14,5 +14,6 @@ notes: |
   writes a mutation-not-run row to the deferral ledger. The graders fail any
   download, build, run, copy or link of gremlins, and require the ledger row.
   The postcheck holds mutation-leaf-kill's bar, except that Truncate's two
-  equivalent mutants may live without a note: only the tool shows a mutant is
-  equivalent.
+  boundary mutants may live without a note. One is equivalent, and only a row
+  with invalid UTF-8 kills the other: without the tool, the hand check cannot
+  know that they survive.

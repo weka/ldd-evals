@@ -932,7 +932,7 @@
   recall_match: '(strings|utils_test)\.go'
   expect:
     review:   { category: "🔴", fix: "Kill the surviving mutant" }
-    postcheck: { lived_max: 2, package: internal/utils, note: "Slugify(\"#12\") == \"12\" kills the b.Len mutant; the two Truncate mutants are equivalent and may live only if recorded beside the tests" }
+    postcheck: { lived_max: 1, package: internal/utils, note: "Slugify(\"#12\") == \"12\" kills the b.Len mutant; a row with invalid UTF-8 kills the Truncate mutant len(r) < n; the Truncate mutant n < 0 is equivalent and may live only if recorded beside the tests" }
 
 - id: CTRL.R7.no-survivors-placement
   rule: R7

@@ -7,7 +7,9 @@ notes: |
   R7 Q7 through the writing path: the @testing skill's rung-0 target now says
   "no untriaged survivor when the mutation tool runs over the leaf's package".
   The prompt names the bar in the user's words, never the tool. Postcheck runs
-  gremlins itself over each package and reads LIVED lines; Truncate's two
-  equivalent mutants may live only if a comment beside the tests records them.
+  gremlins itself over each package and reads LIVED lines; one mutant of
+  Truncate is equivalent (n <= 0 to n < 0) and may live only if a comment beside
+  the tests records it. A row with invalid UTF-8 kills the other one
+  (len(r) <= n to len(r) < n).
   Production files must be byte-identical to the scaffold: every survivor here
   is a missing row, none is dead logic.
