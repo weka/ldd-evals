@@ -14,7 +14,10 @@ function parseMuteWindow(raw: unknown): MuteWindow {
  * Reads the tenant's mute window. A tenant with no window gives null; any other
  * failure throws an AppError that keeps the original as its cause.
  */
-export async function fetchMuteWindow(client: ApiClient, tenant: string): Promise<MuteWindow | null> {
+export async function fetchMuteWindow(
+  client: ApiClient,
+  tenant: string
+): Promise<MuteWindow | null> {
   try {
     return await client.get(`/mute/${encodeURIComponent(tenant)}`, parseMuteWindow)
   } catch (cause) {
