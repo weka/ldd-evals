@@ -105,6 +105,7 @@ The same helper names as the Go and Python suites, on the TypeScript tools:
 ## Running it
 
     task ts-react:manifest                       # violations.yaml against the fixture, the lint-config copy, the assertion counts
+    task ts-react:fixture-lint                   # the fixture's own `task lint`, in a fresh scaffold
     task ts-react:graders                        # regenerate review-full's recall/cluster/precision graders and the neutral copies
     task ts-react:run TIER=cheap CAP=1 CASE='trigger-*' PLUGIN=/path/to/ts-react-linter-driven-development
     task ts-react:run TIER=cheap CAP=60 OUT=results/ts-react-<date>

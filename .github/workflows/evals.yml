@@ -104,6 +104,8 @@ jobs:
           node-version: "22"
       - name: the TypeScript fixture's lint config is unchanged and its assertion counts are current
         run: task ts-react:manifest
+      - name: the TypeScript fixture passes its own lint
+        run: task ts-react:fixture-lint
       - name: generated review graders match the manifest (all three suites)
         run: |
           task go:graders
