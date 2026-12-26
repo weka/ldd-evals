@@ -52,6 +52,19 @@ tasks:
       - cmp ts-react/fixture/ts-react-mini/eslint.config.js ts-react/postcheck/eslint.orig.config.js
       - bash ts-react/postcheck/gen-assertion-counts.sh --check
 
+  fixture-lint:
+    desc: Run the fixture's own `task lint` in a fresh scaffold; the refactor cases need it green
+    env:
+      # The lint needs no package install script.
+      npm_config_ignore_scripts: "true"
+    cmds:
+      - |
+        set -e
+        dir=$(mktemp -d)
+        trap 'rm -rf "$dir"' EXIT
+        bash ts-react/scaffold/default.sh "$dir"
+        task --dir "$dir" lint
+
   graders:
     desc: Regenerate the review-full recall, cluster and precision graders from the manifest, and the neutral variant's copy of them
     cmds:
