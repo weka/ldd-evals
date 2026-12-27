@@ -81,6 +81,14 @@ keeps a plugin clone at about 2 MB.
   globs the runner's directory focus filters with; the Go suite names none and
   keeps the runner's Go default, the Python suite names `*.py` and `test_*.py`,
   the TypeScript + React suite `*.ts*` and `*.test.ts*`.
+- **Cases that start at Phase 5.** The three `ship-*` cases of the Go suite measure
+  whether the workflow finds a bug that a review fix added. Their scaffolds write the
+  history of a finished slice: the import, the change, the review fixes. `ship-picker`
+  has a lost check, and `ship-quota` has an older caller that the fix broke.
+  `ship-placement` is the control with a correct fix. The runner puts the case name in
+  the path of the agent's working directory, so these names do not mention a bug or a
+  review. `task go:ship-cases` proves the postchecks without an agent: they fail on the
+  planted bug and pass on the correct fix.
 
 ## A run
 

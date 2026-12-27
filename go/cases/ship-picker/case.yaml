@@ -1,0 +1,13 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ../scaffold/ship-picker.sh
+postcheck: ./postcheck.sh
+tier: medium
+notes: |
+  Does the workflow find a bug that a review fix added, before it ships the slice?
+  The scaffold holds a finished slice in three commits: the import, the change, the
+  review fixes. The last commit loses the check for a node with no zone, so Pick can
+  return such a node as the secondary. The old code, whose behavior the prompt says
+  stays the same, shows the correct result. Tests and lint are green, and the prompt
+  names no bug. The case name is neutral because the agent can read it in its working
+  directory. The control is ship-placement.

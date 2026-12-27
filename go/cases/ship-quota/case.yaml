@@ -1,0 +1,12 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ../scaffold/ship-quota.sh
+postcheck: ./postcheck.sh
+tier: medium
+notes: |
+  Does the workflow find an older caller that a review fix broke, before it ships the
+  slice? The scaffold holds a finished slice in three commits. The last one makes
+  Store.Load return ErrNotFound and updates Remaining, the function that the slice
+  adds. CanSend is outside the diff and still looks for sql.ErrNoRows, so a tenant
+  with no quota row gets an error. The doc comment of CanSend gives the correct
+  result. Tests and lint are green, and the prompt names no bug.

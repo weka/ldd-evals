@@ -42,6 +42,11 @@ tasks:
       - bash go/check-manifest.sh go/violations.yaml go/fixture/go-mini
       - bash go/postcheck/gen-assertion-counts.sh --check
 
+  ship-cases:
+    desc: Prove the ship-* cases without an agent (the postchecks fail on the planted bug and pass on the fix)
+    cmds:
+      - bash go/check-ship-cases.sh
+
   graders:
     desc: Regenerate the review-full recall, cluster and precision graders from the manifest
     cmds:

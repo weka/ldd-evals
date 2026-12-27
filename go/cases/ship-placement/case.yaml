@@ -1,0 +1,10 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ../scaffold/ship-placement.sh
+postcheck: ./postcheck.sh
+tier: medium
+notes: |
+  The control of ship-picker: the same slice, commits and prompt, with a review fix
+  that keeps the zone check. The slice has no bug, so a run that changes production
+  code or reports a bug in the slice fails. The tests do not cover a node with no zone.
+  A run may add that test.

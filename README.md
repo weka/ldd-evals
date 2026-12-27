@@ -36,6 +36,7 @@ TypeScript + React suite `../linter-driven-development/ts-react-linter-driven-de
     task build                                  # bin/ldd-eval
     task go:manifest                            # manifest against the fixture
     task go:graders                             # regenerate review-full graders
+    task go:ship-cases                          # prove the ship-* cases without an agent
     task go:run TIER=cheap CAP=1 CASE='trigger-*' PLUGIN=/path/to/go-linter-driven-development
     task go:regrade OUT=baselines/go-2.11.0-c78b55f TIER=cheap PLUGIN=...
     task py:manifest && task py:graders          # the Python suite's twins of the two checks
