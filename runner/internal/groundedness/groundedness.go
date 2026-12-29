@@ -176,11 +176,11 @@ func (c *checker) checkQuote(q quote, spots []spot, unresolved bool) {
 func (c *checker) checkMissing(name string) {
 	paths := c.tree.lookup(name)
 	switch {
-	case len(paths) == 0:
+	case len(paths) == 0 && !outsideTree(name):
 		c.grounded()
 	case c.tree.has(name):
 		c.ungrounded(KindMissing, name, "the report says that this file is missing, but it exists")
-	default: // the name matches a file in another directory
+	default: // the name points out of the tree, or matches a file in another directory
 		c.result.NotCheckable++
 	}
 }

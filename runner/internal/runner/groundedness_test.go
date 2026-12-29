@@ -70,14 +70,13 @@ func TestRegrade_KeepsTheRecordedGroundednessWithoutAScaffold(t *testing.T) {
 	wantOneOfTwo(t, regradeProbe(t, evalsDir, outDir).Groundedness)
 }
 
-func TestRegrade_ChecksGroundednessAgainstAKeptScaffold(t *testing.T) {
+func TestRegrade_KeepsTheRecordedGroundednessWhenTheAgentEditedTheScaffold(t *testing.T) {
 	catTrace(t, reviewTrace)
 	evalsDir, outDir := reviewSuite(t, reviewPrompt), t.TempDir()
 	_, res := runProbe(t, runner.Options{EvalsDir: evalsDir, OutDir: outDir, Threshold: 1, KeepTemp: true})
 	t.Cleanup(func() { _ = os.RemoveAll(res.ScaffoldDir) })
-	res.Groundedness = nil // as in a result recorded before the metric existed
-	if err := report.WriteJSON(filepath.Join(outDir, "probe", "run-1", "result.json"), res); err != nil {
-		t.Fatalf("write result: %v", err)
+	if err := os.WriteFile(filepath.Join(res.ScaffoldDir, "a.go"), []byte(strings.Repeat("x\n", 20)), 0o600); err != nil {
+		t.Fatalf("edit scaffold: %v", err)
 	}
 	wantOneOfTwo(t, regradeProbe(t, evalsDir, outDir).Groundedness)
 }

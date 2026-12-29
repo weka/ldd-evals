@@ -25,6 +25,11 @@ func Save(path string, data []byte) error {
 // Limit is the largest size.
 const Limit = 10
 
+/*
+ * half is a / b
+ */
+func half(a, b int) int { return a / b }
+
 func ok(n int) bool {
 	return n > 0 && n <= Limit
 }
@@ -55,6 +60,7 @@ func reviewedTree(tb testing.TB) groundedness.Tree {
 		"internal/store/store.go": storeGo,
 		"internal/a/wire.go":      "package a\n\nvar A = 1\n",
 		"internal/b/wire.go":      "package b\n",
+		"helper/run.go":           "package helper\n\nvar B = 2\n",
 		"docs/index.md":           "# Map\n",
 		"node_modules/dep/dep.go": "package dep\n",
 	})
@@ -69,7 +75,7 @@ func TestCheck_Grounded(t *testing.T) {
 		want   int
 	}{
 		{name: "full path and line", report: "internal/store/store.go:6 | R2: no check | fix | S", want: 1},
-		{name: "last line of the file", report: "`internal/store/store.go:18`", want: 1},
+		{name: "last line of the file", report: "`internal/store/store.go:23`", want: 1},
 		{name: "short path", report: "`store.go:6-11`", want: 1},
 		{name: "several lines, each counted", report: "`store.go:6,7-9, 13`", want: 3},
 		{name: "short form repeats the path", report: "`store.go:6` and `:13`", want: 2},
@@ -82,6 +88,10 @@ func TestCheck_Grounded(t *testing.T) {
 		{name: "quote with an elision", report: "`store.go:6` | R1: `func Save(path string, … error { ... return nil }` | fix | S", want: 2},
 		{name: "quote with an escaped bar in a table", report: "| `store.go:13` | critic: `// Limit is the largest size.` | DELETE | S |", want: 2},
 		{name: "quote with its own line", report: "`store.go:18` | R3: the comment `// Save writes the data.` (5) | fix | S", want: 2},
+		{name: "block comment on one line", report: "`store.go:15` | R9: `/* half is a / b */` | fix | S", want: 2},
+		{name: "comment lines joined by a slash", report: "`store.go:13` | R9: `// Limit is the / // largest size.` | fix | S", want: 2},
+		{name: "code with an operator", report: "`store.go:18` | R1: `return a / b }` | fix | S", want: 2},
+		{name: "path with a proposal word", report: "helper/run.go:3 | R1: `var B = 2` | fix | S", want: 2},
 		{name: "true missing claim", report: "R9 Q2: `notes/snapshots.md` does not exist", want: 1},
 		{name: "true missing claims in other words", report: "no `AGENTS.md`, and `notes/plan.md` (absent)", want: 2},
 		{name: "true missing claim with words between", report: "`See notes/snapshots.md` — this file **does not exist**", want: 1},
@@ -114,13 +124,13 @@ func TestCheck_Ungrounded(t *testing.T) {
 		},
 		{
 			name:   "line past the end of the file",
-			report: "`internal/store/store.go:19`",
-			want:   groundedness.Ungrounded{Kind: groundedness.KindLine, Claim: "internal/store/store.go:19", Reason: "the file has 18 lines"},
+			report: "`internal/store/store.go:24`",
+			want:   groundedness.Ungrounded{Kind: groundedness.KindLine, Claim: "internal/store/store.go:24", Reason: "the file has 23 lines"},
 		},
 		{
 			name:   "range past the end of the file",
-			report: "`store.go:10-19`",
-			want:   groundedness.Ungrounded{Kind: groundedness.KindLine, Claim: "store.go:10-19", Reason: "the file has 18 lines"},
+			report: "`store.go:10-24`",
+			want:   groundedness.Ungrounded{Kind: groundedness.KindLine, Claim: "store.go:10-24", Reason: "the file has 23 lines"},
 		},
 		{
 			name:   "line zero",
@@ -137,6 +147,18 @@ func TestCheck_Ungrounded(t *testing.T) {
 			report:   "`store.go:6` | critic: `// Save keeps the data.` | DELETE | S",
 			grounded: 1,
 			want:     groundedness.Ungrounded{Kind: groundedness.KindQuote, Claim: "// Save keeps the data.", Reason: "the quote is not in the cited file"},
+		},
+		{
+			name:     "comment with a proposal word",
+			report:   "`store.go:6` | critic: `// Save should keep the data.` | DELETE | S",
+			grounded: 1,
+			want:     groundedness.Ungrounded{Kind: groundedness.KindQuote, Claim: "// Save should keep the data.", Reason: "the quote is not in the cited file"},
+		},
+		{
+			name:     "comment with another operator",
+			report:   "`store.go:15` | critic: `// half is a * b` | DELETE | S",
+			grounded: 1,
+			want:     groundedness.Ungrounded{Kind: groundedness.KindQuote, Claim: "// half is a * b", Reason: "the quote is not in the cited file"},
 		},
 		{
 			name:     "code that is not in the file",
@@ -186,6 +208,9 @@ func TestCheck_NotCheckable(t *testing.T) {
 		{name: "code in a shorter form", report: "`store.go:7` | R1: `if (path == \"\") return nil` | fix | S", grounded: 1, want: 1},
 		{name: "comment of a file that the line does not cite", report: "`internal/a/wire.go:1` | R2: see the comment on size `// Limit is the largest size.` | fix | S", grounded: 1, want: 1},
 		{name: "quote beside a wrong path", report: "`internal/c/wire2.go:1` or `wire.go:1` | critic: `// gone` | x | S", want: 2},
+		{name: "code with another operator", report: "`store.go:18` | R1: `return a * b }` | fix | S", grounded: 1, want: 1},
+		{name: "missing file outside the tree", report: "`/opt/plugin/rules/R1.md` does not exist", want: 1},
+		{name: "missing file in the home folder", report: "`$HOME/rules/R1.md` does not exist, no `~/x.md`", want: 2},
 		{name: "missing name that another directory has", report: "no `index.md` exists", want: 1},
 	}
 	for _, tc := range cases {

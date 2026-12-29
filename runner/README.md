@@ -131,12 +131,12 @@ A claim is `notCheckable`, and never grounded, in these cases:
 - The code is a shorter form of the source: each word is in the file, but not in that form.
 - The file that the report calls missing exists only in another directory.
 
-The comparison of a quote ignores white space, semicolons and comment markers, and `...` stands for left-out
+The comparison of a quote ignores white space, semicolons at the end of a statement and comment markers, and `...` stands for left-out
 code. The check does not count a path without a line, a line number in words ("line 12"), or the code
 that the report proposes as the fix.
 
-A live run reads the tree before the agent starts. A regrade reads the kept scaffold. Without one, it keeps
-the recorded `groundedness`.
+A live run reads the tree before the agent starts. A regrade keeps the recorded `groundedness`, because a
+kept scaffold also holds the edits of the agent.
 
 To check recorded reviews against a tree that you rebuild, run:
 

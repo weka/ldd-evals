@@ -27,7 +27,14 @@ var (
 	effortRe    = regexp.MustCompile(`^[\s*]*(S|M|L|XL)\b.{0,12}$`)
 	leadRe      = regexp.MustCompile("(?i)(?:^|\\| )(?:\\[[^\\]]*\\]|\\([^)]*\\)|`[^`]*`|R\\d+|Q\\d+|SUPPRESS|critic|hunter|floor|godoc|jsdoc|docstring|comment|the|delete|trim|in-body|only|and|[\\s*_:,.+/&;–—-])*$")
 	elisionRe   = regexp.MustCompile(`…|\.\.\.`)
-	wordRe      = regexp.MustCompile(`[A-Za-z_]{3,}`)
+	// A marker stands at the start or the end of a line. In a comment that a report
+	// puts on one line, the markers of the later lines, or a "/" for the
+	// line break, stand between words.
+	lineMarkRe   = regexp.MustCompile(`(?m)^[ \t]*(?://+|/\*+|\*+/|[*#]+(?:[ \t]|$))|\*+/[ \t]*$`)
+	joinedMarkRe = regexp.MustCompile(`(?:\s(?:/+|#+))+\s`)
+	blockMarkRe  = regexp.MustCompile(`\s\*+\s`)
+	spaceRe      = regexp.MustCompile(`;(?:\s|$)|\s`)
+	wordRe       = regexp.MustCompile(`[A-Za-z_]{3,}`)
 )
 
 func parseQuotes(text string) []quote {
@@ -73,10 +80,17 @@ func evidence(text string) string {
 		cells = cells[:i+1] // the next column holds the shorter comment
 	}
 	text = strings.Join(cells, " | ")
-	if loc := proposalRe.FindStringIndex(text); loc != nil {
+	if loc := proposalRe.FindStringIndex(prose(text)); loc != nil {
 		text = text[:loc[0]]
 	}
 	return text
+}
+
+// prose blanks the code and the paths of a text and keeps every offset, so a
+// word such as "should" in a quote or "helper" in a path proposes nothing.
+func prose(text string) string {
+	blank := func(s string) string { return strings.Repeat(" ", len(s)) }
+	return pathRe.ReplaceAllStringFunc(codeSpanRe.ReplaceAllStringFunc(text, blank), blank)
 }
 
 // splitCells splits a line at each "|" that is not escaped and not in backticks.
@@ -99,7 +113,7 @@ func splitCells(text string) []string {
 func (q quote) parts() []string {
 	var parts []string
 	for _, p := range elisionRe.Split(q.raw, -1) {
-		if p = squash(p); p != "" {
+		if p = q.squash(p); p != "" {
 			parts = append(parts, p)
 		}
 	}
@@ -108,7 +122,7 @@ func (q quote) parts() []string {
 
 // standsIn reports whether the parts of the quote appear in text in order.
 func (q quote) standsIn(text string) bool {
-	text = squash(text)
+	text = q.squash(text)
 	for _, part := range q.parts() {
 		i := strings.Index(text, part)
 		if i < 0 {
@@ -133,8 +147,8 @@ func (q quote) abridges(text string) bool {
 
 // touches reports whether a part of the quote starts on the first of the lines.
 func (q quote) touches(lines []string) bool {
-	text := squash(strings.Join(lines, "\n"))
-	end := max(len(squash(lines[0])), 1)
+	text := q.squash(strings.Join(lines, "\n"))
+	end := max(len(q.squash(lines[0])), 1)
 	for _, part := range q.parts() {
 		if i := strings.Index(text, part); i >= 0 && i < end {
 			return true
@@ -144,13 +158,17 @@ func (q quote) touches(lines []string) bool {
 }
 
 // squash drops what a report changes when it puts code on one line: white
-// space, the semicolons between statements and the markers of a comment.
-func squash(s string) string {
-	s = strings.ReplaceAll(s, `\n`, "")
-	return strings.Map(func(r rune) rune {
-		if strings.ContainsRune(" \t\r\n;*/#", r) {
-			return -1
-		}
-		return r
-	}, strings.TrimRight(s, " .,:/*\"'"))
+// space, the semicolons that end statements and the markers of a comment. It
+// keeps operators, so `a * b` is not a quote of `a / b`. The text of the file
+// goes through the squash of the quote, so both lose the same things.
+func (q quote) squash(s string) string {
+	s = strings.TrimRight(strings.ReplaceAll(s, `\n`, "\n"), " .,:/*\"'")
+	s = lineMarkRe.ReplaceAllString(s, "")
+	switch {
+	case strings.HasPrefix(q.raw, "/*"):
+		s = blockMarkRe.ReplaceAllString(s, " ")
+	case q.comment:
+		s = joinedMarkRe.ReplaceAllString(s, " ")
+	}
+	return spaceRe.ReplaceAllString(s, "")
 }

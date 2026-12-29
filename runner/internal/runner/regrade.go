@@ -102,13 +102,12 @@ func (r *Runner) regradeRun(ctx context.Context, c evalcase.Case, dir string) (r
 	}
 	// Cost, turns and duration are re-read from the trace so a parser fix
 	// reaches recorded runs too; model, effort, error and scaffold come from the result.
+	// So does groundedness: a kept scaffold is the tree after the agent ran, not
+	// the tree that the agent got.
 	res := report.RunResult{Case: c.Name, Run: prev.Run, Model: prev.Model, Effort: prev.Effort, Error: prev.Error, ScaffoldDir: prev.ScaffoldDir, Groundedness: prev.Groundedness}
 	res.CostUSD, res.DurationMS, res.NumTurns, res.Segments = tr.CostUSD(), tr.DurationMS(), tr.NumTurns(), tr.Segments()
 	if res.Run == 0 {
 		res.Run = runIndex(dir)
-	}
-	if dir := keptScaffold(prev.ScaffoldDir); dir != "" {
-		res.Groundedness = r.groundednessCheck(c, dir)(tr)
 	}
 	if tr.IsError() {
 		res.Graders = append(res.Graders, executionOutcome(tr))
