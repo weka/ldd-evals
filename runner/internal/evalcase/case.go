@@ -339,6 +339,13 @@ func (c *Case) loadGraders() error {
 	return nil
 }
 
+// reviewTag marks a case whose final message is a review report.
+const reviewTag = "review"
+
+// IsReview reports whether the case asks for a review report, whose citations
+// the runner checks against the reviewed tree.
+func (c Case) IsReview() bool { return c.HasTag(reviewTag) }
+
 // HasTag reports whether the case carries the tag.
 func (c Case) HasTag(tag string) bool {
 	return slices.Contains(c.Tags, tag)

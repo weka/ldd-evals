@@ -52,6 +52,7 @@ type Options struct {
 	KeepTemp   bool      // keep scaffold dirs
 	Resume     bool      // reuse runs under OutDir that already have a result.json
 	MaxCostUSD float64   // 0 = unlimited
+	Tree       string    // the reviewed tree; for Groundedness only
 	Threshold  float64   // per-case pass rate for exit 0
 	Progress   io.Writer // nil = discard
 	Now        time.Time // zero = time.Now()
@@ -259,6 +260,9 @@ func (r *Runner) finish(started time.Time, summaries []report.CaseSummary, abort
 	if err := report.WriteJSON(path, agg); err != nil {
 		return report.Aggregate{}, fmt.Errorf("runner: %w", err)
 	}
+	for _, s := range summaries {
+		r.logf("%s", s.Metrics())
+	}
 	r.logf("aggregate: passRate=%.2f averageScore=%.2f totalCostUSD=%.4f -> %s", agg.Aggregates.PassRate, agg.Aggregates.AverageScore, agg.Aggregates.TotalCostUSD, path)
 	if aborted {
 		return agg, ErrBudgetExceeded
@@ -414,6 +418,7 @@ func (r *Runner) execute(ctx context.Context, env runEnv, res report.RunResult) 
 		res.Error = err.Error()
 		return res
 	}
+	check := r.groundednessCheck(env.caseDef, env.work)
 	tr, err := runAgent(ctx, agentSpec{
 		Prompt: env.caseDef.Prompt, PluginDir: r.agentPlugin, Model: res.Model, Effort: res.Effort,
 		MaxTurns: env.caseDef.MaxTurns, Timeout: env.caseDef.Timeout,
@@ -431,6 +436,7 @@ func (r *Runner) execute(ctx context.Context, env runEnv, res report.RunResult) 
 	if out, used := isolationOutcome(tr); used {
 		res.Graders = append(res.Graders, out)
 	}
+	res.Groundedness = check(tr)
 	subject := grade.Subject{Trace: tr, Dir: env.work, OutDir: env.outDir, Judge: r.judge}
 	for _, g := range env.caseDef.Graders {
 		out := g.Grade(ctx, subject)

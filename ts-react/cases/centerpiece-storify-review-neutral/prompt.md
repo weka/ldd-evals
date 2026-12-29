@@ -1,6 +1,6 @@
 ---
 name: centerpiece-storify-review-neutral
-tags: [cheap, neutral, centerpiece]
+tags: [cheap, neutral, review, centerpiece]
 runs: 1
 max_turns: 60
 timeout_seconds: 1800

@@ -1,6 +1,6 @@
 ---
 name: case-b-endpoint-review-neutral
-tags: [cheap, neutral, case-b]
+tags: [cheap, neutral, review, case-b]
 runs: 1
 max_turns: 60
 timeout_seconds: 1800

@@ -28,7 +28,7 @@ func countMatchingLines(root string, re *regexp.Regexp) (int, error) {
 			return fmt.Errorf("walk %s: %w", path, err)
 		}
 		if d.IsDir() {
-			return skipDir(root, path, d)
+			return SkipDir(root, path, d)
 		}
 		if !d.Type().IsRegular() {
 			return nil
@@ -43,7 +43,9 @@ func countMatchingLines(root string, re *regexp.Regexp) (int, error) {
 	return total, nil
 }
 
-func skipDir(root, path string, d fs.DirEntry) error {
+// SkipDir returns filepath.SkipDir for a directory under root that never holds
+// work of the agent, so each reader of a scaffold skips the same ones.
+func SkipDir(root, path string, d fs.DirEntry) error {
 	switch d.Name() {
 	case ".git", "node_modules", ".bin":
 		return filepath.SkipDir

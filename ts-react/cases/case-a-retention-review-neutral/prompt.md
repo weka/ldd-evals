@@ -1,6 +1,6 @@
 ---
 name: case-a-retention-review-neutral
-tags: [cheap, neutral, case-a]
+tags: [cheap, neutral, review, case-a]
 runs: 1
 max_turns: 60
 timeout_seconds: 1800

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/weka/ldd-evals/runner/internal/grade"
+	"github.com/weka/ldd-evals/runner/internal/groundedness"
 	"github.com/weka/ldd-evals/runner/internal/report"
 )
 
@@ -231,5 +232,67 @@ func TestRead_Error(t *testing.T) {
 	}
 	if _, err := report.ReadAggregate(bad); err == nil {
 		t.Error("ReadAggregate of a string: want error")
+	}
+}
+
+func TestSummarizeCase_PassAtK(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		results []report.RunResult
+		passAt1 float64
+		passK   report.PassK
+		metrics string
+	}{
+		{
+			name:    "every run passed",
+			results: []report.RunResult{{Passed: true}, {Passed: true}},
+			passAt1: 1,
+			passK:   report.PassK{K: 2, AllPassed: true},
+			metrics: "c: pass@1=1.00 pass^2=yes (2 of 2 runs passed)",
+		},
+		{
+			name:    "one of three runs failed",
+			results: []report.RunResult{{Passed: true}, {Passed: false}, {Passed: true}},
+			passAt1: 2.0 / 3.0,
+			passK:   report.PassK{K: 3},
+			metrics: "c: pass@1=0.67 pass^3=no (2 of 3 runs passed)",
+		},
+		{
+			name:    "no runs",
+			passK:   report.PassK{},
+			metrics: "c: pass@1=0.00 pass^0=no (0 of 0 runs passed)",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := report.SummarizeCase(report.CaseInfo{Name: "c"}, tc.results)
+			if !near(s.PassAt1, tc.passAt1) || !near(s.PassRate, s.PassAt1) || s.PassPowK != tc.passK {
+				t.Errorf("PassAt1/PassRate/PassPowK = %v/%v/%+v, want %v and %+v", s.PassAt1, s.PassRate, s.PassPowK, tc.passAt1, tc.passK)
+			}
+			if got := s.Metrics(); got != tc.metrics {
+				t.Errorf("Metrics() = %q, want %q", got, tc.metrics)
+			}
+		})
+	}
+}
+
+func TestSummarizeCase_AddsUpGroundedness(t *testing.T) {
+	t.Parallel()
+	counts := func(grounded, ungrounded, notCheckable int) *groundedness.Result {
+		return &groundedness.Result{Counts: groundedness.Counts{Checked: grounded + ungrounded, Grounded: grounded, Ungrounded: ungrounded, NotCheckable: notCheckable}}
+	}
+	s := report.SummarizeCase(report.CaseInfo{Name: "c"}, []report.RunResult{
+		{Passed: true, Groundedness: counts(4, 1, 2)},
+		{Passed: true}, // a run recorded before the metric existed
+		{Passed: true, Groundedness: counts(3, 0, 1)},
+	})
+	want := groundedness.Counts{Checked: 8, Grounded: 7, Ungrounded: 1, NotCheckable: 3}
+	if s.Groundedness == nil || *s.Groundedness != want {
+		t.Fatalf("Groundedness = %+v, want %+v", s.Groundedness, want)
+	}
+	if got, want := s.Metrics(), "c: pass@1=1.00 pass^3=yes (3 of 3 runs passed); groundedness: 7 of 8 checked citations grounded, 1 ungrounded, 3 not checkable"; got != want {
+		t.Errorf("Metrics() = %q, want %q", got, want)
 	}
 }

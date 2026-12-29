@@ -1,6 +1,6 @@
 ---
 name: case-f-globals-review-neutral
-tags: [cheap, neutral, case-f]
+tags: [cheap, neutral, review, case-f]
 runs: 1
 max_turns: 60
 timeout_seconds: 1800

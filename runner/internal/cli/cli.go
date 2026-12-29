@@ -20,12 +20,12 @@ const (
 	ExitFail     = 1
 	ExitBudget   = 2
 	ExitUsage    = 3
-	usage        = "usage: ldd-eval run --plugin-dir <dir> [flags] <evals-dir>\n       ldd-eval regrade --out <dir> [flags] <evals-dir>\n"
+	usage        = "usage: ldd-eval run --plugin-dir <dir> [flags] <evals-dir>\n       ldd-eval regrade --out <dir> [flags] <evals-dir>\n       ldd-eval groundedness --out <dir> --tree <dir> [flags] <evals-dir>\n"
 	flagsPreface = "flags:\n"
 )
 
-// ErrOutRequired is returned when regrade is invoked without --out.
-var ErrOutRequired = errors.New("cli: regrade requires --out <dir> naming a previous run")
+// ErrOutRequired is returned when a command that reads a previous run gets no --out.
+var ErrOutRequired = errors.New("cli: --out <dir> naming a previous run is required")
 
 // Run parses args (without the program name) and executes the command.
 func Run(args []string, stdout, stderr io.Writer) int {
@@ -50,6 +50,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			return ExitUsage
 		}
 		return regrade(context.Background(), opts, stderr)
+	case "groundedness":
+		opts, err := parseFlags("groundedness", args[1:], stdout, stderr)
+		if err != nil {
+			return ExitUsage
+		}
+		return checkGroundedness(context.Background(), opts, stderr)
 	default:
 		_, _ = fmt.Fprint(stderr, usage) // usage text; nothing to do on write failure
 		return ExitUsage
@@ -104,23 +110,39 @@ func regrade(ctx context.Context, opts runner.Options, stderr io.Writer) int {
 	}
 }
 
+// checkGroundedness reports the groundedness of recorded reviews. It is a
+// metric, so ungrounded citations do not change the exit code.
+func checkGroundedness(ctx context.Context, opts runner.Options, stderr io.Writer) int {
+	if opts.OutDir == "" {
+		_, _ = fmt.Fprintln(stderr, "ldd-eval:", ErrOutRequired)
+		return ExitUsage
+	}
+	r, err := runner.New(opts)
+	if err == nil {
+		_, err = r.Groundedness(ctx)
+	}
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "ldd-eval:", err)
+		return ExitUsage
+	}
+	return ExitPass
+}
+
 func parseFlags(cmd string, args []string, stdout, stderr io.Writer) (runner.Options, error) {
 	fs := flag.NewFlagSet("ldd-eval "+cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var opts runner.Options
 	fs.StringVar(&opts.CaseGlob, "case", "", "only cases whose name matches this glob")
 	fs.StringVar(&opts.Tag, "tag", "", "only cases carrying this tag")
-	fs.StringVar(&opts.JudgeModel, "judge-model", grade.DefaultJudgeModel, "model for llm graders")
-	fs.StringVar(&opts.PluginDir, "plugin-dir", "", "plugin root passed to claude --plugin-dir (required for run)")
-	fs.StringVar(&opts.OutDir, "out", "", "output dir (run: default <evals-dir>/results/<timestamp>; regrade: required, a previous run)")
-	fs.Float64Var(&opts.Threshold, "threshold", 1.0, "per-case pass rate required for exit 0")
-	if cmd == "run" {
-		fs.IntVar(&opts.Runs, "runs", 0, "runs per case (0 = the case's own runs)")
-		fs.StringVar(&opts.Model, "model", "", "agent model; overrides the case's model (default: case model, else claude-sonnet-5-6)")
-		fs.StringVar(&opts.Effort, "effort", "", "agent effort level: low, medium, high, xhigh or max; overrides the case's effort (default: case effort, else medium)")
-		fs.BoolVar(&opts.KeepTemp, "keep-temp", false, "keep the scaffold dirs (path recorded in result.json)")
-		fs.BoolVar(&opts.Resume, "resume", false, "reuse runs under --out that already have a result.json; run only the rest")
-		fs.Float64Var(&opts.MaxCostUSD, "max-cost-usd", 0, "abort with exit 2 once cumulative cost exceeds this (0 = unlimited)")
+	fs.StringVar(&opts.OutDir, "out", "", "output dir (run: default <evals-dir>/results/<timestamp>; regrade and groundedness: required, a previous run)")
+	switch cmd {
+	case "groundedness":
+		fs.StringVar(&opts.Tree, "tree", "", "the tree that the agent reviewed: a folder that the case's scaffold script filled (required)")
+	case "run":
+		addRunFlags(fs, &opts)
+		addGraderFlags(fs, &opts)
+	default:
+		addGraderFlags(fs, &opts)
 	}
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(stderr, usage, flagsPreface) // usage text; nothing to do on write failure
@@ -136,4 +158,19 @@ func parseFlags(cmd string, args []string, stdout, stderr io.Writer) (runner.Opt
 	opts.EvalsDir = fs.Arg(0)
 	opts.Progress = stdout
 	return opts, nil
+}
+
+func addGraderFlags(fs *flag.FlagSet, opts *runner.Options) {
+	fs.StringVar(&opts.JudgeModel, "judge-model", grade.DefaultJudgeModel, "model for llm graders")
+	fs.StringVar(&opts.PluginDir, "plugin-dir", "", "plugin root passed to claude --plugin-dir (required for run)")
+	fs.Float64Var(&opts.Threshold, "threshold", 1.0, "per-case pass rate required for exit 0")
+}
+
+func addRunFlags(fs *flag.FlagSet, opts *runner.Options) {
+	fs.IntVar(&opts.Runs, "runs", 0, "runs per case (0 = the case's own runs)")
+	fs.StringVar(&opts.Model, "model", "", "agent model; overrides the case's model (default: case model, else claude-sonnet-5-6)")
+	fs.StringVar(&opts.Effort, "effort", "", "agent effort level: low, medium, high, xhigh or max; overrides the case's effort (default: case effort, else medium)")
+	fs.BoolVar(&opts.KeepTemp, "keep-temp", false, "keep the scaffold dirs (path recorded in result.json)")
+	fs.BoolVar(&opts.Resume, "resume", false, "reuse runs under --out that already have a result.json; run only the rest")
+	fs.Float64Var(&opts.MaxCostUSD, "max-cost-usd", 0, "abort with exit 2 once cumulative cost exceeds this (0 = unlimited)")
 }

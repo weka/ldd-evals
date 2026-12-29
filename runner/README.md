@@ -11,6 +11,8 @@ language-neutral: a suite is any directory whose children are case directories.
     task build                                   # from the repository root: bin/ldd-eval
     ldd-eval run --plugin-dir p [--case glob] [--tag t] [--runs N] [--model m] [--effort l] [--judge-model m] \
                  [--keep-temp] [--resume] [--out dir] [--max-cost-usd x] [--threshold r] <evals-dir>
+    ldd-eval regrade --out dir [--case glob] [--tag t] [--judge-model m] <evals-dir>
+    ldd-eval groundedness --out dir --tree dir [--case glob] [--tag t] <evals-dir>
 Every run spends real money. Smoke first:
 `ldd-eval run --plugin-dir <plugin> --case 'trigger-*' --runs 1 --max-cost-usd 1 <evals-dir>`.
 `task go:run` in this repository wraps the command with the model and the effort level pinned and the cap set.
@@ -32,6 +34,18 @@ Every run spends real money. Smoke first:
 
 Outputs: `<out>/<case>/run-<i>/{trace.jsonl,stderr.txt,scaffold.txt,result.json,postcheck.txt,judge-<grader>.txt}`
 and `<out>/aggregate-result.json` (`schemaVersion "1"`, `suite`, `cases[]`, `aggregates{passRate, averageScore, totalCostUSD}`).
+Each entry of `cases[]` also has these metrics:
+
+| Field | Meaning |
+|---|---|
+| `passAt1` | pass@1: the share of runs that passed. It has the same value as `passRate` |
+| `passPowK` | pass^k: `k` is the number of runs, and `allPassed` is true when all of them passed |
+| `groundedness` | review cases only: the sum of the counts of the runs, see [Groundedness](#groundedness) |
+
+A case has one to three runs, so pass@1 and pass^k are rough. The log prints the run count beside them:
+`case-a-retention-review: pass@1=0.50 pass^2=no (1 of 2 runs passed)`. Do not compare pass^k between
+two runs with a different `k`.
+
 Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded (aggregate still written) · 3 usage/infrastructure.
 
 ## Semantics worth knowing
@@ -88,6 +102,52 @@ Exit codes: 0 every case ≥ threshold · 1 some case below · 2 budget exceeded
   `ENABLE_CLAUDEAI_MCP_SERVERS=false` or `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`. The postcheck does
   not get the map. Runs recorded before `CLAUDE_AUTO_BACKGROUND_TASKS` was stripped
   (every baseline up to go-2.10.0-5828c34) carry that host behavior in their `segments` and polling counts.
+
+## Groundedness
+
+For each case with the tag `review`, the runner compares the final report with the files that the agent
+reviewed. No model takes part. The check shows that a citation is real. It does not show that the
+finding is right: a wrong finding on a real line is grounded.
+
+Groundedness is a metric, not a grader. It never changes `passed`, a pass rate or the exit code.
+
+The check reads three kinds of claims:
+
+| Kind | Grounded when |
+|---|---|
+| `line`: `store.go:12`, `store.go:12-14,20` | the file exists and the lines are in it. Each span is one claim |
+| `quote`: code in backticks on the line of a citation | the cited file has the code, at most 5 lines from the cited line |
+| `missing`: "`docs/x.md` does not exist", "no `AGENTS.md`" | the reviewed tree has no such file |
+
+`groundedness` in result.json holds the counts `checked`, `grounded`, `ungrounded` and `notCheckable`.
+`checked` is `grounded` plus `ungrounded`. `ungroundedItems` lists each ungrounded claim with its `kind`,
+`claim` and `reason`, and the `groundedness` command prints the same list.
+
+A claim is `notCheckable`, and never grounded, in these cases:
+- A short file name matches more than one file, and the report does not give one of them in full.
+- The path points out of the reviewed tree, for example to a rule file of the plugin.
+- The short form `:20` stands on a line that names more than one file.
+- The citation stands in the fix column, and the file or the line does not exist. The fix can create it.
+- The code stands in the middle of a sentence, where it can be an example or a mutant.
+- The quote has no word in it, for example `{ ... }`.
+- The code is a shorter form of the source: each word is in the file, but not in that form.
+- The file that the report calls missing exists only in another directory.
+
+The comparison of a quote ignores the amount of white space, semicolons at the end of a statement and comment markers, and `...` stands for left-out
+code. The check does not count a path without a line, a line number in words ("line 12"), or the code
+that the report proposes as the fix.
+
+A live run reads the tree before the agent starts. A regrade keeps the recorded `groundedness`, because a
+kept scaffold also holds the edits of the agent.
+
+To check recorded reviews against a tree that you rebuild, run:
+
+    bash <lang>/scaffold/default.sh <tree>      # at the ldd-evals commit that the baseline names
+    ldd-eval groundedness --out <run-dir> --tree <tree> [--case glob] [--tag t] <evals-dir>
+
+The command is free: it starts no agent and no judge, and it writes no file. It exits 0 when it could check the
+reports, also when a citation is ungrounded, and 3 on an error. `--tree` must be the tree of each selected case. A case with its own
+`scaffold_script`, such as `review-gate-failed`, needs a separate call with `--case`.
 
 ## Regrading without re-running
 
