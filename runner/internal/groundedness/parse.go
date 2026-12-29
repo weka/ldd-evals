@@ -21,6 +21,7 @@ type citation struct {
 	first, last int
 	short       bool // the form `:20`, which repeats the last path of the line
 	vague       bool // a short form on a line that names several files
+	proposed    bool // stands in the fix column, so it can name code that is not written yet
 }
 
 func (c citation) String() string {
@@ -67,34 +68,36 @@ func parseReport(report string) []reportLine {
 }
 
 func parseCitations(text string) []citation {
-	matches := citationRe.FindAllStringSubmatch(text, -1)
+	fix := fixStart(text)
+	matches := citationRe.FindAllStringSubmatchIndex(text, -1)
 	paths := map[string]bool{}
 	for _, m := range matches {
-		paths[m[1]] = true
+		paths[group(text, m, 1)] = true
 	}
 	delete(paths, "")
 	var out []citation
 	last := ""
 	for _, m := range matches {
-		name := strings.TrimPrefix(m[1], "...")
+		name := strings.TrimPrefix(group(text, m, 1), "...")
 		if name != "" {
 			last = name
 		}
 		if last == "" {
 			continue
 		}
-		for _, span := range strings.Split(m[2], ",") {
-			c := newCitation(last, strings.TrimSpace(span))
+		for _, lines := range strings.Split(group(text, m, 2), ",") {
+			c := newCitation(last, strings.TrimSpace(lines))
 			c.short = name == ""
 			c.vague = c.short && len(paths) > 1
+			c.proposed = m[0] >= fix
 			out = append(out, c)
 		}
 	}
 	return out
 }
 
-func newCitation(path, span string) citation {
-	from, to, isRange := strings.Cut(strings.ReplaceAll(span, "–", "-"), "-")
+func newCitation(path, lines string) citation {
+	from, to, isRange := strings.Cut(strings.ReplaceAll(lines, "–", "-"), "-")
 	c := citation{path: path, first: atoi(from)}
 	c.last = c.first
 	if isRange {

@@ -127,6 +127,7 @@ A claim is `notCheckable`, and never grounded, in these cases:
 - A short file name matches more than one file, and the report does not give one of them in full.
 - The path points out of the reviewed tree, for example to a rule file of the plugin.
 - The short form `:20` stands on a line that names more than one file.
+- The citation stands in the fix column, and the file or the line does not exist. The fix can create it.
 - The code stands in the middle of a sentence, where it can be an example or a mutant.
 - The code is a shorter form of the source: each word is in the file, but not in that form.
 - The file that the report calls missing exists only in another directory.

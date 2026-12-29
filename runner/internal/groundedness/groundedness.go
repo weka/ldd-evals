@@ -78,13 +78,16 @@ type checker struct {
 
 func (c *checker) checkLine(l reportLine) {
 	spots := make([]spot, 0, len(l.citations))
+	unresolved := false
 	for _, cite := range l.citations {
-		if s, ok := c.checkCitation(cite); ok {
+		s, ok := c.checkCitation(cite)
+		if ok {
 			spots = append(spots, s)
 		}
+		unresolved = unresolved || !ok && !cite.proposed
 	}
 	for _, q := range l.quotes {
-		c.checkQuote(q, spots, len(spots) < len(l.citations))
+		c.checkQuote(q, spots, unresolved)
 	}
 	for _, name := range l.missing {
 		c.checkMissing(name)
@@ -102,7 +105,7 @@ func (c *checker) checkCitation(cite citation) (spot, bool) {
 	switch {
 	case len(paths) == 0 && !c.tree.isFileName(cite.path):
 		return spot{}, false // a host and a port, example.com:443
-	case len(paths) == 0 && !outsideTree(cite.path) && !cite.vague:
+	case len(paths) == 0 && !outsideTree(cite.path) && !cite.vague && !cite.proposed:
 		c.ungrounded(KindLine, cite.String(), "the reviewed tree has no such file")
 		return spot{}, false
 	case len(paths) != 1 || cite.vague:
@@ -118,7 +121,7 @@ func (c *checker) checkRange(cite citation, path string) (spot, bool) {
 	case reason == "":
 		c.grounded()
 		return spot{path: path, first: cite.first, last: cite.last}, true
-	case cite.short: // `:8080` can be a port, or a line of a file named elsewhere
+	case cite.short, cite.proposed: // `:8080` can be a port, or a line of a file named elsewhere
 		c.result.NotCheckable++
 	default:
 		c.ungrounded(KindLine, cite.String(), reason)
@@ -151,7 +154,7 @@ func (c *checker) narrow(paths []string) []string {
 }
 
 // checkQuote looks for the quote near the cited places of its line. unresolved
-// is true when a citation of the line is not checkable: an absent quote can
+// is true when a citation in the evidence has no such place: an absent quote can
 // then belong to that citation.
 func (c *checker) checkQuote(q quote, spots []spot, unresolved bool) {
 	near := func(s spot) bool { return c.tree.quotedNear(q, s) }

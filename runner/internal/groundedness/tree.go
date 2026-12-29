@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -65,22 +66,24 @@ func splitLines(s string) []string {
 }
 
 func (t Tree) has(name string) bool {
-	_, ok := t.files[path.Clean(name)]
+	_, ok := t.files[path.Clean(relative(name))]
 	return ok
 }
 
 // lookup returns the files that a cited name can mean: the exact path, else
-// every file whose path ends with the name, else the file that an absolute
-// path into the agent's scaffold ends with.
+// every file whose path ends with the name. A path into the scaffold of the
+// agent names one file only.
 func (t Tree) lookup(name string) []string {
 	if t.has(name) {
-		return []string{path.Clean(name)}
+		return []string{path.Clean(relative(name))}
+	}
+	if relative(name) != name {
+		return nil
 	}
 	clean := path.Clean(name)
-	absolute := outsideTree(name)
 	var found []string
 	for p := range t.files {
-		if strings.HasSuffix(p, "/"+clean) || absolute && strings.Contains(p, "/") && strings.HasSuffix(clean, "/"+p) {
+		if strings.HasSuffix(p, "/"+clean) {
 			found = append(found, p)
 		}
 	}
@@ -88,9 +91,28 @@ func (t Tree) lookup(name string) []string {
 	return found
 }
 
+// scaffoldRe matches a path into the temp folder that the runner makes for one
+// run of a case, ldd-eval-<case>-<number>. The runner also makes such folders
+// for the copy of the plugin and for the Go tools.
+var (
+	scaffoldRe = regexp.MustCompile(`^[/$~].*?/ldd-eval-[^/]+/`)
+	runnerRe   = regexp.MustCompile(`/ldd-eval-(?:plugin|gobin)-\d+/$`)
+)
+
+// relative turns a path into the agent's scaffold into a path of the tree. It
+// returns every other name as it is.
+func relative(name string) string {
+	root := scaffoldRe.FindString(name)
+	if runnerRe.MatchString(root) {
+		return name
+	}
+	return name[len(root):]
+}
+
 // outsideTree reports whether a name points out of the reviewed tree, such as
 // a rule file of the plugin.
 func outsideTree(name string) bool {
+	name = relative(name)
 	return strings.HasPrefix(name, "/") || strings.HasPrefix(name, "~") || strings.HasPrefix(name, "../") || strings.HasPrefix(name, "$")
 }
 

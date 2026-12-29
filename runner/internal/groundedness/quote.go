@@ -18,14 +18,14 @@ type quote struct {
 }
 
 var (
-	codeSpanRe  = regexp.MustCompile("(?:``+ ?(.+?) ?``+|`([^`]+)`)(?: \\((?:line )?(\\d+)\\))?")
+	ownLineRe   = regexp.MustCompile(`^ \((?:line )?(\d+)\)`)
 	commentRe   = regexp.MustCompile(`^(//|# |/\*|"""|''')`)
 	statementRe = regexp.MustCompile(`\s.*[=<>{}]|[=<>{}].*\s|&&|\|\||^(func|def|function|class|type|const|let|var|export)\s`)
 	notCodeRe   = regexp.MustCompile(`^(grep|find|rg|git|go (test|run|build)|task|npm|npx|wc|ls|cat)\s|\\$|\bX\b|\(-`)
-	proposalRe  = regexp.MustCompile(`→|(?i:\b(fix|rewrite|extract|replace|introduce|helper|instead|cheaper alternative|should|could|add|example|rule['’]s own)\b)`)
+	proposalRe  = regexp.MustCompile(`→|(?i:\b(fix|rewrite|extract|replace|introduce|helper|instead|cheaper alternative|should|could|add|proposed|example|rule['’]s own)\b)`)
 	trimRe      = regexp.MustCompile(`\bTRIM\b`)
-	effortRe    = regexp.MustCompile(`^[\s*]*(S|M|L|XL)\b.{0,12}$`)
-	leadRe      = regexp.MustCompile("(?i)(?:^|\\| )(?:\\[[^\\]]*\\]|\\([^)]*\\)|`[^`]*`|R\\d+|Q\\d+|SUPPRESS|critic|hunter|floor|godoc|jsdoc|docstring|comment|the|delete|trim|in-body|only|and|[\\s*_:,.+/&;–—-])*$")
+	effortRe    = regexp.MustCompile(`^[\s*]*(S|M|L|XL)\b(.{0,12}|[\s*]*\x60?\[cluster.*)$`)
+	leadRe      = regexp.MustCompile("(?i)(?:^|\\|)(?:\\[[^\\]]*\\]|\\([^)]*\\)|`[^`]*`|R\\d+|Q\\d+|SUPPRESS|critic|hunter|floor|godoc|jsdoc|docstring|comment|the|delete|trim|in-body|only|and|[\\s*_:,.+/&;–—-])*$")
 	elisionRe   = regexp.MustCompile(`…|\.\.\.`)
 	// A marker stands at the start or the end of a line. In a comment that a report
 	// puts on one line, the markers of the later lines, or a "/" for the
@@ -37,12 +37,16 @@ var (
 	wordRe       = regexp.MustCompile(`[A-Za-z_]{3,}`)
 )
 
+// parseQuotes reads the code in the evidence of a finding.
 func parseQuotes(text string) []quote {
 	var out []quote
-	text = evidence(text)
-	for _, m := range codeSpanRe.FindAllStringSubmatchIndex(text, -1) {
-		s := strings.ReplaceAll(group(text, m, 1)+group(text, m, 2), `\|`, "|")
-		q := quote{raw: s, comment: commentRe.MatchString(s), opens: leadRe.MatchString(text[:m[0]]), line: atoi(group(text, m, 3))}
+	text = text[:evidenceEnd(text)]
+	for _, sp := range codeSpans(text) {
+		q := quote{raw: strings.ReplaceAll(sp.code(text), `\|`, "|"), opens: leadRe.MatchString(text[:sp.start])}
+		q.comment = commentRe.MatchString(q.raw)
+		if m := ownLineRe.FindStringSubmatch(text[sp.end:]); m != nil {
+			q.line = atoi(m[1])
+		}
 		if q.isCode() {
 			out = append(out, q)
 		}
@@ -58,57 +62,77 @@ func (q quote) isCode() bool {
 	return q.comment || statementRe.MatchString(q.raw)
 }
 
-func group(text string, m []int, i int) string {
-	if m[2*i] < 0 {
-		return ""
-	}
-	return text[m[2*i]:m[2*i+1]]
+// fixStart returns where the fix column of a finding starts, or the end of a
+// text without one.
+func fixStart(text string) int {
+	cells := evidenceCells(text)
+	return cells[len(cells)-1].end
 }
 
-// evidence cuts a finding to the part that describes the code as it is. The
-// columns of a finding are anchor, evidence, fix and effort, and a sentence
-// that proposes a change does so from its first proposal word on.
-func evidence(text string) string {
+// evidenceEnd returns the end of the part of a finding that describes the code
+// as it is. A sentence proposes a change from its first proposal word on.
+func evidenceEnd(text string) int {
+	end := fixStart(text)
+	if loc := proposalRe.FindStringIndex(prose(text[:end])); loc != nil {
+		return loc[0]
+	}
+	return end
+}
+
+// evidenceCells drops the columns that propose. The columns of a finding are
+// anchor, evidence, fix and effort. Three columns without an effort can also be
+// anchor, verdict and evidence, so the last of them stays.
+func evidenceCells(text string) []span {
 	cells := splitCells(text)
-	if n := len(cells); n > 2 && effortRe.MatchString(cells[n-1]) {
-		cells = cells[:n-1]
+	n := len(cells)
+	hasEffort := n > 2 && effortRe.MatchString(text[cells[n-1].start:cells[n-1].end])
+	if hasEffort {
+		n--
 	}
-	if n := len(cells); n > 2 {
-		cells = cells[:n-1]
+	if n > 3 || n > 2 && hasEffort {
+		n--
 	}
-	if i := slices.IndexFunc(cells, trimRe.MatchString); i >= 0 {
-		cells = cells[:i+1] // the next column holds the shorter comment
+	isTrim := func(c span) bool { return trimRe.MatchString(text[c.start:c.end]) }
+	if i := slices.IndexFunc(cells[:n], isTrim); i >= 0 {
+		n = i + 1 // the next column holds the shorter comment
 	}
-	text = strings.Join(cells, " | ")
-	if loc := proposalRe.FindStringIndex(prose(text)); loc != nil {
-		text = text[:loc[0]]
-	}
-	return text
+	return cells[:n]
 }
 
 // prose blanks the code and the paths of a text and keeps every offset, so a
 // word such as "should" in a quote or "helper" in a path proposes nothing.
 func prose(text string) string {
 	blank := func(s string) string { return strings.Repeat(" ", len(s)) }
-	return pathRe.ReplaceAllStringFunc(codeSpanRe.ReplaceAllStringFunc(text, blank), blank)
+	for _, sp := range codeSpans(text) {
+		text = text[:sp.start] + blank(text[sp.start:sp.end]) + text[sp.end:]
+	}
+	return pathRe.ReplaceAllStringFunc(text, blank)
 }
 
-// splitCells splits a line at each "|" that is not escaped and not in backticks.
-func splitCells(text string) []string {
-	text = strings.Trim(strings.TrimSpace(text), "|")
-	var cells []string
-	start, inCode := 0, false
+// splitCells splits a line at each "|" that is not escaped and not in code. It
+// leaves out the empty cells at the two edges of a table row.
+func splitCells(text string) []span {
+	code := codeSpans(text)
+	var cells []span
+	start := 0
 	for i := range len(text) {
-		switch {
-		case text[i] == '`':
-			inCode = !inCode
-		case text[i] == '|' && !inCode && (i == 0 || text[i-1] != '\\'):
-			cells = append(cells, strings.TrimSpace(text[start:i]))
+		inCode := func(s span) bool { return s.holds(span{i, i + 1}) }
+		if text[i] == '|' && (i == 0 || text[i-1] != '\\') && !slices.ContainsFunc(code, inCode) {
+			cells = append(cells, span{start, i})
 			start = i + 1
 		}
 	}
-	return append(cells, strings.TrimSpace(text[start:]))
+	cells = append(cells, span{start, len(text)})
+	if len(cells) > 1 && isBlank(text, cells[0]) {
+		cells = cells[1:]
+	}
+	if n := len(cells); n > 1 && isBlank(text, cells[n-1]) {
+		cells = cells[:n-1]
+	}
+	return cells
 }
+
+func isBlank(text string, c span) bool { return strings.TrimSpace(text[c.start:c.end]) == "" }
 
 func (q quote) parts() []string {
 	var parts []string
