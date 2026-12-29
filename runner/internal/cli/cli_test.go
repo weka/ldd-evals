@@ -300,6 +300,10 @@ func TestRun_UsageErrors(t *testing.T) {
 		{name: "regrade rejects run-only flags", args: []string{"regrade", "--out", t.TempDir(), "--runs", "2", suite}},
 		{name: "regrade rejects --effort", args: []string{"regrade", "--out", t.TempDir(), "--effort", "high", suite}},
 		{name: "regrade with nothing recorded", args: []string{"regrade", "--out", t.TempDir(), suite}},
+		{name: "groundedness without --out", args: []string{"groundedness", "--tree", t.TempDir(), suite}},
+		{name: "groundedness without --tree", args: []string{"groundedness", "--out", t.TempDir(), suite}},
+		{name: "groundedness rejects --judge-model", args: []string{"groundedness", "--judge-model", "m", suite}},
+		{name: "groundedness with nothing recorded", args: []string{"groundedness", "--out", t.TempDir(), "--tree", t.TempDir(), suite}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

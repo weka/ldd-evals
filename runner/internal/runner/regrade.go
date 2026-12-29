@@ -28,7 +28,8 @@ const scaffoldNeeded = "regrade: this grader needs the kept scaffold (rerun with
 // turns and duration are re-read from the recorded trace; model, effort, error
 // and scaffold path are carried over from each run's result.json; judge cost is
 // whatever the llm graders spend now. Graders that inspect the
-// scaffold fail with a clear detail when the scaffold was not kept.
+// scaffold fail with a clear detail when the scaffold was not kept; the
+// recorded groundedness then stays as it is.
 func (r *Runner) Regrade(ctx context.Context) (report.Aggregate, error) {
 	started := time.Now()
 	summaries := make([]report.CaseSummary, 0, len(r.cases))
@@ -101,10 +102,13 @@ func (r *Runner) regradeRun(ctx context.Context, c evalcase.Case, dir string) (r
 	}
 	// Cost, turns and duration are re-read from the trace so a parser fix
 	// reaches recorded runs too; model, effort, error and scaffold come from the result.
-	res := report.RunResult{Case: c.Name, Run: prev.Run, Model: prev.Model, Effort: prev.Effort, Error: prev.Error, ScaffoldDir: prev.ScaffoldDir}
+	res := report.RunResult{Case: c.Name, Run: prev.Run, Model: prev.Model, Effort: prev.Effort, Error: prev.Error, ScaffoldDir: prev.ScaffoldDir, Groundedness: prev.Groundedness}
 	res.CostUSD, res.DurationMS, res.NumTurns, res.Segments = tr.CostUSD(), tr.DurationMS(), tr.NumTurns(), tr.Segments()
 	if res.Run == 0 {
 		res.Run = runIndex(dir)
+	}
+	if dir := keptScaffold(prev.ScaffoldDir); dir != "" {
+		res.Groundedness = r.groundednessCheck(c, dir)(tr)
 	}
 	if tr.IsError() {
 		res.Graders = append(res.Graders, executionOutcome(tr))

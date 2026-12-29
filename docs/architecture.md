@@ -90,6 +90,20 @@ with the model and the effort level pinned and the cost cap set. Results land in
 `results/<lang>-<timestamp>/<tier>/` with one `result.json` and `trace.jsonl`
 per case run and one `aggregate-result.json` per tier.
 
+A result has verdicts and metrics. The graders give the verdict: a run passes when each
+grader passes, and `aggregate-result.json` holds the pass rate. The metrics never change a verdict,
+so a baseline that does not have them stays comparable:
+
+- **pass@1 and pass^k**, per case: the share of runs that passed, and whether all k runs
+  passed. A case has one to three runs, so read both together with the run count.
+- **Groundedness**, for each case with the tag `review`: how many of the citations in the
+  report are real. `groundedness.Check` compares each cited line, quoted code and "missing file"
+  claim with the reviewed tree. It does not show that a finding is right. The
+  graders and a person judge that.
+
+The runner README, in the `runner/` directory, defines the fields and lists what the check
+cannot decide.
+
 ## A baseline
 
 `task <lang>:baseline OUT=<run dir> PLUGIN=<plugin dir>` promotes a run: it

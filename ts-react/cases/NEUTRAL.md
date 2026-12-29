@@ -29,9 +29,10 @@ What differs from the twin, and nothing else:
   review as your final message: every finding with its file path and line,
   grouped by file."* The same scaffold, `max_turns`, `timeout_seconds` and
   `allowed_tools` as the twin; `runs: 1`.
-- **The tags** are `[cheap, neutral, <family>]`, so a neutral case runs in the
+- **The tags** are `[cheap, neutral, review, <family>]`, so a neutral case runs in the
   cheap tier of an ordinary run (the new plugin's side of the comparison comes
-  for free) and the `neutral` tag selects the eight alone.
+  for free) and the `neutral` tag selects the eight alone. The `review` tag makes
+  the runner report the groundedness of the review.
 - **The graders** are the twin's plugin-neutral subset, copied by
   `sync-neutral-graders.sh` (run by `task ts-react:graders`, never hand-edited):
   regex graders whose name and pattern carry no rule id, question id, cluster,

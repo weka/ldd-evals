@@ -1,6 +1,6 @@
 ---
 name: case-e-nils-review-neutral
-tags: [cheap, neutral, case-e]
+tags: [cheap, neutral, review, case-e]
 runs: 1
 max_turns: 60
 timeout_seconds: 1800

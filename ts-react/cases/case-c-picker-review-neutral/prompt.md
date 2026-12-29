@@ -1,6 +1,6 @@
 ---
 name: case-c-picker-review-neutral
-tags: [cheap, neutral, case-c]
+tags: [cheap, neutral, review, case-c]
 runs: 1
 max_turns: 60
 timeout_seconds: 1800

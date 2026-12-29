@@ -1,6 +1,6 @@
 ---
 name: case-d-ceremony-review-neutral
-tags: [cheap, neutral, case-d, precision]
+tags: [cheap, neutral, review, case-d, precision]
 runs: 1
 max_turns: 60
 timeout_seconds: 1800
