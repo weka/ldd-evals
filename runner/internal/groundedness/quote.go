@@ -26,6 +26,7 @@ var (
 	trimRe      = regexp.MustCompile(`\bTRIM\b`)
 	effortRe    = regexp.MustCompile(`^[\s*]*(S|M|L|XL)\b(.{0,12}|[\s*]*\x60?\[cluster.*)$`)
 	leadRe      = regexp.MustCompile("(?i)(?:^|\\|)(?:\\[[^\\]]*\\]|\\([^)]*\\)|`[^`]*`|R\\d+|Q\\d+|SUPPRESS|critic|hunter|floor|godoc|jsdoc|docstring|comment|the|delete|trim|in-body|only|and|[\\s*_:,.+/&;–—-])*$")
+	hasWordRe   = regexp.MustCompile(`\w`)
 	elisionRe   = regexp.MustCompile(`…|\.\.\.`)
 	// A marker stands at the start or the end of a line. In a comment that a report
 	// puts on one line, the markers of the later lines, or a "/" for the
@@ -33,7 +34,8 @@ var (
 	lineMarkRe   = regexp.MustCompile(`(?m)^[ \t]*(?://+|/\*+|\*+/|[*#]+(?:[ \t]|$))|\*+/[ \t]*$`)
 	joinedMarkRe = regexp.MustCompile(`(?:\s(?:/+|#+))+\s`)
 	blockMarkRe  = regexp.MustCompile(`\s\*+\s`)
-	spaceRe      = regexp.MustCompile(`;(?:\s|$)|\s`)
+	spaceRe      = regexp.MustCompile(`(?:;?\s)+|;$`)
+	symbolRe     = regexp.MustCompile(` ?([^\w ]) ?`)
 	wordRe       = regexp.MustCompile(`[A-Za-z_]{3,}`)
 )
 
@@ -134,6 +136,9 @@ func splitCells(text string) []span {
 
 func isBlank(text string, c span) bool { return strings.TrimSpace(text[c.start:c.end]) == "" }
 
+// hasWord reports whether the quote says anything: `{ ... }` is in most files.
+func (q quote) hasWord() bool { return hasWordRe.MatchString(q.raw) }
+
 func (q quote) parts() []string {
 	var parts []string
 	for _, p := range elisionRe.Split(q.raw, -1) {
@@ -181,9 +186,10 @@ func (q quote) touches(lines []string) bool {
 	return false
 }
 
-// squash drops what a report changes when it puts code on one line: white
-// space, the semicolons that end statements and the markers of a comment. It
-// keeps operators, so `a * b` is not a quote of `a / b`. The text of the file
+// squash drops what a report changes when it puts code on one line: the
+// amount of white space, the semicolons that end statements and the markers of
+// a comment. It keeps operators and the gap between two words, so neither
+// `a * b` nor `ab` is a quote of `a / b`. The text of the file
 // goes through the squash of the quote, so both lose the same things.
 func (q quote) squash(s string) string {
 	s = strings.TrimRight(strings.ReplaceAll(s, `\n`, "\n"), " .,:/*\"'")
@@ -194,5 +200,6 @@ func (q quote) squash(s string) string {
 	case q.comment:
 		s = joinedMarkRe.ReplaceAllString(s, " ")
 	}
-	return spaceRe.ReplaceAllString(s, "")
+	s = strings.TrimSpace(spaceRe.ReplaceAllString(s, " "))
+	return symbolRe.ReplaceAllString(s, "$1")
 }

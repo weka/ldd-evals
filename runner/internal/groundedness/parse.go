@@ -45,12 +45,15 @@ func (c citation) badRange(n int) string {
 	}
 }
 
+// bareName is a file name without an extension.
+const bareName = `(?:[\w./~$@-]*/)?(?:\.[a-z][\w-]+|\b(?:Makefile|Dockerfile|Justfile|LICENSE|CODEOWNERS))`
+
 const spans = `\d+(?:[-–]\d+)?(?:, ?\d+(?:[-–]\d+)?)*`
 
 var (
-	// citationRe matches `path.ext:12`, `path.ext:12-14,20`, and the short
+	// citationRe matches `path.ext:12`, `path.ext:12-14,20`, `Makefile:3`, and the short
 	// form `:20` that repeats the last path of the line.
-	citationRe = regexp.MustCompile("(?:([\\w./~$@\\[\\]-]*\\w\\.[A-Za-z]\\w*)|(?:^|[\\s`(,;+]))`?:(" + spans + ")\\b")
+	citationRe = regexp.MustCompile("(?:([\\w./~$@\\[\\]-]*\\w\\.[A-Za-z]\\w*|" + bareName + ")|(?:^|[\\s`(,;+]))`?:(" + spans + ")\\b")
 	pathRe     = regexp.MustCompile(`[\w./@\[\]-]*\w\.[A-Za-z]\w*`)
 )
 

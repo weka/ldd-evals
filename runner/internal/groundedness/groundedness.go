@@ -161,7 +161,7 @@ func (c *checker) checkQuote(q quote, spots []spot, unresolved bool) {
 	inFile := func(s spot) bool { return q.standsIn(c.tree.text(s.path)) }
 	abridged := func(s spot) bool { return !q.comment && q.abridges(c.tree.text(s.path)) }
 	switch {
-	case len(spots) == 0, !q.comment && !q.opens:
+	case len(spots) == 0, !q.comment && !q.opens, !q.hasWord():
 		c.result.NotCheckable++
 	case slices.ContainsFunc(spots, near):
 		c.grounded()

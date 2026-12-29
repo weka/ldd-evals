@@ -129,10 +129,11 @@ A claim is `notCheckable`, and never grounded, in these cases:
 - The short form `:20` stands on a line that names more than one file.
 - The citation stands in the fix column, and the file or the line does not exist. The fix can create it.
 - The code stands in the middle of a sentence, where it can be an example or a mutant.
+- The quote has no word in it, for example `{ ... }`.
 - The code is a shorter form of the source: each word is in the file, but not in that form.
 - The file that the report calls missing exists only in another directory.
 
-The comparison of a quote ignores white space, semicolons at the end of a statement and comment markers, and `...` stands for left-out
+The comparison of a quote ignores the amount of white space, semicolons at the end of a statement and comment markers, and `...` stands for left-out
 code. The check does not count a path without a line, a line number in words ("line 12"), or the code
 that the report proposes as the fix.
 

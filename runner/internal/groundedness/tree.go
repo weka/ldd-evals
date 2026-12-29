@@ -151,10 +151,10 @@ func (t Tree) holds(q quote) bool {
 	return false
 }
 
-// isFileName tells a file name from a host name: it has a folder, or an
-// extension that a file of the tree has.
+// isFileName tells a file name from a host name: it has a folder, no extension,
+// or an extension that a file of the tree has.
 func (t Tree) isFileName(name string) bool {
-	if strings.Contains(name, "/") {
+	if strings.Contains(name, "/") || strings.LastIndex(name, ".") <= 0 {
 		return true
 	}
 	for p := range t.files {
