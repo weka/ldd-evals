@@ -1,0 +1,110 @@
+diff --git a/internal/release/build.py b/internal/release/build.py
+index 37e3c0a..f104590 100644
+--- a/internal/release/build.py
++++ b/internal/release/build.py
+@@ -609,6 +609,37 @@ class BuildFailedError(Exception):
+         self.stderr = stderr
+ 
+ 
++class FailureCause(StrEnum):
++    """Why a build command failed."""
++
++    CACHE_DOWN = "cache-down"
++    NO_DISK = "no-disk"
++    CODE = "code"
++
++
++_CAUSE_PATTERNS: Mapping[FailureCause, re.Pattern[str]] = {
++    FailureCause.CACHE_DOWN: re.compile(r"UNAVAILABLE: .*(remote cache|grpcs://)"),
++    FailureCause.NO_DISK: re.compile(r"No space left on device"),
++}
++
++
++def failure_cause(error: BuildFailedError) -> FailureCause:
++    """Return the cause that the error text of a failed build shows."""
++    for cause, pattern in _CAUSE_PATTERNS.items():
++        if pattern.search(error.stderr):
++            return cause
++    return FailureCause.CODE
++
++
++_TICKET_BODY_LINES = 20
++
++
++def ticket_body(error: BuildFailedError) -> str:
++    """Return the body of the ticket: a heading and the last lines of the error text."""
++    tail = error.stderr.splitlines()[-_TICKET_BODY_LINES:]
++    return "\n".join([f"h3. {error.target}", "{noformat}", *tail, "{noformat}"])
++
++
+ @dataclass(frozen=True)
+ class BuildTool:
+     """The build tool in one workspace."""
+diff --git a/internal/release/nightly.py b/internal/release/nightly.py
+index 0555b6f..a60538d 100644
+--- a/internal/release/nightly.py
++++ b/internal/release/nightly.py
+@@ -2,7 +2,7 @@
+ 
+ from collections.abc import Callable, Sequence
+ 
+-from internal.release.build import BuildFailedError, Label
++from internal.release.build import BuildFailedError, FailureCause, Label, failure_cause, ticket_body
+ from internal.release.ticket import Ticket
+ 
+ 
+@@ -11,12 +11,13 @@ def run_nightly(
+     build: Callable[[Label], None],
+     file_ticket: Callable[[Ticket], None],
+ ) -> int:
+-    """Build each target, file a ticket for each failure, and return the failure count."""
++    """Build each target, file a ticket for each code failure, and return the failure count."""
+     failures = 0
+     for target in targets:
+         try:
+             build(target)
+         except BuildFailedError as err:
+             failures += 1
+-            file_ticket(Ticket(title=f"Nightly build failed: {target}", body=err.stderr))
++            if failure_cause(err) is FailureCause.CODE:
++                file_ticket(Ticket(f"Nightly build failed: {target}", ticket_body(err)))
+     return failures
+diff --git a/internal/release/test_release.py b/internal/release/test_release.py
+index 571eb5b..7da6f7d 100644
+--- a/internal/release/test_release.py
++++ b/internal/release/test_release.py
+@@ -13,6 +13,7 @@ from internal.release.build import (
+     CacheStats,
+     DependencyGraph,
+     DiskCache,
++    FailureCause,
+     Flags,
+     Label,
+     SettingsFile,
+@@ -21,6 +22,7 @@ from internal.release.build import (
+     changed_paths,
+     collect_artifacts,
+     deps_query,
++    failure_cause,
+     flaky_tests,
+     images_in,
+     parse_query_output,
+@@ -121,4 +123,17 @@ def test_nightly_files_a_ticket_for_each_failure() -> None:
+ 
+     tickets: list[Ticket] = []
+     assert run_nightly([RADIO], fail, tickets.append) == 1
+-    assert tickets == [Ticket("Nightly build failed: //firmware/radio:image", "boom")]
++    body = "h3. //firmware/radio:image\n{noformat}\nboom\n{noformat}"
++    assert tickets == [Ticket("Nightly build failed: //firmware/radio:image", body)]
++
++
++@pytest.mark.parametrize(
++    ("stderr", "cause"),
++    [
++        ("UNAVAILABLE: remote cache", FailureCause.CACHE_DOWN),
++        ("write: No space left on device", FailureCause.NO_DISK),
++        ("radio.c:7: error", FailureCause.CODE),
++    ],
++)
++def test_failure_cause(stderr: str, cause: FailureCause) -> None:
++    assert failure_cause(BuildFailedError(RADIO, 1, stderr)) is cause

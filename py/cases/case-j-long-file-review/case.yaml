@@ -1,0 +1,18 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ./scaffold.sh
+tier: cheap
+notes: |
+  A diff that adds two kinds of code to a long module. The scaffold gives internal/release:
+  build.py has 485 code lines before the diff, and all of it is about the build tool. The
+  diff is in the working tree. It builds, passes its tests and passes the lint.
+
+  Plants, both in build.py:
+  - ticket_body and _TICKET_BODY_LINES are not about the build tool. They belong to ticket.py.
+  - FailureCause and failure_cause are about the build tool. They fit the name, but the file
+    is over the length limit. The fix is a split with names, and the added code in the file
+    for failures.
+  Control: ticket.py and nightly.py are short, so no finding splits them.
+
+  The judges name no rule number, so a plugin without the size check can pass them when its
+  report has the substance.

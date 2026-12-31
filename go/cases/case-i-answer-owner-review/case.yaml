@@ -1,0 +1,23 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ./scaffold.sh
+tier: cheap
+notes: |
+  A build package and a ticket package that share the work of one report. The scaffold
+  adds three packages (builds, tickets, rerun) from overlay/ to the default fixture, so
+  the shared fixture and its manifest do not hold them. They build, pass their tests and
+  pass the fixture's lint, so only a review finds the plants.
+
+  Plants:
+  - R4 Q7: ticketSummaryMax and TicketSummary are ticket rules in the build package.
+  - R11 Q6: TicketQueue on the failure types is an answer that the ticket package owns.
+  - R2 Q5: OutageKeyOf gives `false` for a failure that is not an outage;
+    GroupOutages skips it and NewOutageReport rejects it.
+  Controls:
+  - IsTransient is a fact about the failure, so it stays there. The delay is in rerun.
+  - priorityOf is one table in the package that owns the priority.
+  - OwnerOf is a lookup in stored data; one caller skips a missing entry, one rejects it.
+
+  Each plant has a regex grader (the report ties the symbol to its rule) and a judge (the
+  fix is right). The judges do not name a question number, so a plugin without the
+  question can pass them when its report has the substance.
