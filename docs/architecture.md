@@ -143,6 +143,16 @@ the cheap tier, and `promote-private-leaf` in the medium tier, with 7 graders in
 suite and 6 in the Python and TypeScript + React suites. An older baseline has no
 trace for these cases, so a regrade does not grade them.
 
+The Go and Python suites have `case-i-answer-owner-review` in the cheap tier, with 11
+graders. It needs three review questions: R4 Q7 (code fits the name of its container),
+R11 Q6 (an answer that another module owns) and R2 Q5 (one absent result with two
+meanings). A plugin without them can fail its recall graders and its fix judges. A
+baseline without a trace for this case does not grade it on a regrade.
+
+The Python suite has `design-long-file` (7 graders) and `case-j-long-file-review` (8
+graders) in the cheap tier. They measure where new code goes when the file that fits its
+name is over the length limit. Both use `py/scaffold/long-build.sh`.
+
 The mechanism itself, the fixture, how to write a case and how to compare a
 run against a baseline are documented in the plugin repository under
 [docs/](https://github.com/weka/linter-driven-development/blob/main/docs/index.md).

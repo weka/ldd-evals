@@ -1,0 +1,17 @@
+schema_version: "1.1"
+context:
+  scaffold_script: ./scaffold.sh
+tier: cheap
+notes: |
+  A spec that needs new code around a long module. The scaffold gives internal/release:
+  build.py has 485 code lines, and all of it is about the build tool. ticket.py and
+  nightly.py are short.
+
+  The spec has two concepts, one for each kind of new code:
+  - The body of the ticket is not about the build tool. It belongs to ticket.py.
+  - The cause of a failed build is about the build tool. It fits the name build.py, but the
+    file is over the length limit. The plan must give a split: a package or files with a
+    common prefix, named by the parts, and the new code in the file for failures.
+
+  The spec names no file, so the plan makes the choice. The judges name no rule number, so a
+  plugin without the size check can pass them when its plan has the substance.
